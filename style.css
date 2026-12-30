@@ -4,7 +4,6 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
 }
 
 html, body {
@@ -12,6 +11,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #4e91cc;
+  touch-action: none;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
@@ -19,6 +19,7 @@ html, body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
   image-rendering: pixelated;
 }
 
@@ -108,12 +109,16 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 440px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   background: #f5e6c8;
   color: #3e2817;
   border: 4px solid #7b4e27;
   border-radius: 18px;
   padding: 20px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  touch-action: pan-y;
 }
 
 .modal-card h2 { font-size: 19px; margin-bottom: 10px; }
@@ -137,9 +142,18 @@ html, body {
 }
 
 .payroll-list {
-  max-height: 230px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(360px, 52vh);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   margin-bottom: 14px;
+  padding-right: 4px;
+  touch-action: pan-y;
+}
+
+.payroll-list * {
   touch-action: pan-y;
 }
 

@@ -252,6 +252,7 @@ export function createUI(state) {
       { id: 'apiary', title: '🐝 Îlot Rucher & Moutons' },
       { id: 'greenhouse', title: '🍓 Îlot Serre' }
     ];
+    const prevScroll = payrollList.scrollTop;
     payrollList.innerHTML = '';
     for (const g of groups) {
       const list = state.employees.filter((e) => e.islandId === g.id);
@@ -274,6 +275,7 @@ export function createUI(state) {
         payrollList.appendChild(row);
       }
     }
+    payrollList.scrollTop = prevScroll;
   }
 
   return {
