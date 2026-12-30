@@ -111,13 +111,13 @@ export function createInitialPads() {
     // --- 1. Îlot Poulailler ---
     makePad({ id: 'buy_hen', type: 'animal', zoneId: 'coop', label: '+1 Poule', x: -218, y: 874, w: 84, h: 48, basePrice: 90, priceGrowth: 1.3, repeatable: true, maxLevel: 8, revealRule: { requiresIsland: 'coop' } }),
     makePad({ id: 'unlock_coop_packer', type: 'machine', machineId: 'coop_packer', label: 'Atelier Œufs', x: -64, y: 874, w: 92, h: 54, basePrice: 260, revealRule: { requiresIsland: 'coop', minZoneAnimals: { zone: 'coop', count: 1 } } }),
-    makePad({ id: 'repair_coop', type: 'repair', machineId: 'coop_packer', label: 'Réparer', x: -120, y: 932, w: 64, h: 42, basePrice: 50 }),
+    makePad({ id: 'repair_coop', type: 'repair', machineId: 'coop_packer', label: 'Réparer', x: -124, y: 940, w: 64, h: 42, basePrice: 50 }),
     makePad({ id: 'bridge_coop_orchard', type: 'bridge', bridgeId: 'coop_orchard', islandId: 'orchard', label: 'Pont Verger', x: -56, y: 1126, w: 84, h: 48, basePrice: 1200, revealRule: { requiresIsland: 'coop' } }),
     ...makeTeamPads('coop', 'coop_packer', 1134, [-424, -336, -248, -158], 82, [220, 360, 260, 420]),
 
     // --- 2. Îlot Verger ---
     makePad({ id: 'unlock_orchard_press', type: 'machine', machineId: 'orchard_press', label: 'Pressoir+Camion', x: 420, y: 876, w: 108, h: 56, basePrice: 480, revealRule: { requiresIsland: 'orchard' } }),
-    makePad({ id: 'repair_orchard', type: 'repair', machineId: 'orchard_press', label: 'Réparer', x: 372, y: 940, w: 66, h: 42, basePrice: 70 }),
+    makePad({ id: 'repair_orchard', type: 'repair', machineId: 'orchard_press', label: 'Réparer', x: 366, y: 944, w: 66, h: 42, basePrice: 70 }),
     ...makeTeamPads('orchard', 'orchard_press', 1146, [248, 344, 440, 540], 88, [380, 620, 440, 720]),
 
     // --- 3. Îlot Forêt & Scierie ---

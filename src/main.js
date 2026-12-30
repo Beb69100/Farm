@@ -1,7 +1,7 @@
 import { loadState, saveState, saveCheckpoint } from './state.js';
 import { createInput } from './input.js';
 import { initAudio } from './systems/audio.js';
-import { updateMovement } from './systems/movement.js';
+import { updateMovement, ensurePlayerWalkable } from './systems/movement.js';
 import { updateStack } from './systems/stack.js';
 import { updateProduction } from './systems/production.js';
 import { updateSales } from './systems/sales.js';
@@ -17,6 +17,7 @@ const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
 const state = loadState();
+if (ensurePlayerWalkable(state)) saveState(state);
 initAudio(state.settings?.muted);
 const input = createInput(canvas);
 const camera = createCamera();

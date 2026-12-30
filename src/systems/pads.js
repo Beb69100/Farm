@@ -16,6 +16,7 @@ import {
 } from '../state.js';
 import { spawnParticles, spawnTransfer } from '../render/effects.js';
 import { playPayTick, playRepair, playUnlock } from './audio.js';
+import { ensurePlayerWalkable } from './movement.js';
 import { isInRect } from './stack.js';
 
 function checkReveal(pad, state) {
@@ -143,6 +144,7 @@ function completePad(pad, state) {
   else playUnlock();
   spawnParticles(state, pad.x + pad.w / 2, pad.y + pad.h / 2, 'sparkle', 10);
 
+  ensurePlayerWalkable(state);
   saveState(state);
   if (pad.type !== 'repair') saveCheckpoint(state);
 }
