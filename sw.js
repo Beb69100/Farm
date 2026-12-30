@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ferme-idle-v7';
+const CACHE_NAME = 'ferme-idle-v8';
 const ASSETS = [
   './',
   './index.html',

@@ -66,6 +66,7 @@ html, body {
 
 #hud-sat[data-level="mid"] { border-color: #f6993f; color: #ffe2b3; }
 #hud-sat[data-level="low"] { border-color: #e53e3e; color: #ffb3b3; }
+#hud-pause.is-paused { border-color: #ffe066; background: rgba(140, 86, 26, 0.96); }
 
 #minimap-wrap {
   position: fixed;

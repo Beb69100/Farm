@@ -42,7 +42,7 @@ export function createInitialState() {
     },
     payroll: { timer: PAYROLL_INTERVAL, interval: PAYROLL_INTERVAL },
     settings: { muted: false },
-    ui: { payrollOpen: false, payrollPadInside: false, settingsOpen: false, overview: false },
+    ui: { payrollOpen: false, payrollPadInside: false, settingsOpen: false, overview: false, paused: false },
     gameOver: null,
     effects: [],
     particles: [],

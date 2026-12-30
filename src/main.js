@@ -42,6 +42,12 @@ if ('serviceWorker' in navigator) {
 setInterval(() => saveState(state), 5000);
 setInterval(() => saveCheckpoint(state), 30000);
 window.addEventListener('beforeunload', () => saveState(state));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !state.gameOver) {
+    state.ui.paused = true;
+    saveState(state);
+  }
+});
 
 let lastTime = performance.now();
 
@@ -49,10 +55,10 @@ function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  if (!state.gameOver) {
+  const isPaused = state.ui.paused || state.ui.payrollOpen || state.ui.settingsOpen;
+  if (!state.gameOver && !isPaused) {
     state.time += dt;
-    const modalOpen = state.ui.payrollOpen || state.ui.settingsOpen;
-    const vec = modalOpen ? { x: 0, y: 0 } : input.getVector();
+    const vec = input.getVector();
     updateMovement(state, vec, dt);
     updateStack(state, dt);
     updateProduction(state, dt);

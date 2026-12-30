@@ -118,6 +118,7 @@ export function createUI(state) {
   const satPill = document.getElementById('hud-sat');
   const payrollBtn = document.getElementById('hud-payroll');
   const payrollVal = document.getElementById('payroll-val');
+  const pauseBtn = document.getElementById('hud-pause');
   const muteBtn = document.getElementById('hud-mute');
   const settingsBtn = document.getElementById('hud-settings');
   const zoneEl = document.getElementById('zone-val');
@@ -125,6 +126,10 @@ export function createUI(state) {
   const mmCanvas = document.getElementById('minimap-canvas');
   const mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
   const overviewBtn = document.getElementById('btn-overview');
+
+  const pauseModal = document.getElementById('modal-pause');
+  const pauseResumeBtn = document.getElementById('pause-resume-btn');
+  const pausePayrollBtn = document.getElementById('pause-payroll-btn');
 
   const payrollModal = document.getElementById('modal-payroll');
   const payrollSummary = document.getElementById('payroll-summary');
@@ -147,23 +152,41 @@ export function createUI(state) {
 
   let lastListSig = null;
 
+  function togglePause() {
+    if (state.gameOver) return;
+    state.ui.payrollOpen = false;
+    state.ui.settingsOpen = false;
+    resetConfirmBox.classList.add('hidden');
+    state.ui.paused = !state.ui.paused;
+    if (state.ui.paused) saveState(state);
+  }
+
   function toggleMute() {
     state.settings.muted = !state.settings.muted;
     setAudioMuted(state.settings.muted);
     saveState(state);
   }
 
+  pauseBtn.addEventListener('click', togglePause);
+  pauseResumeBtn.addEventListener('click', () => { state.ui.paused = false; });
+  pausePayrollBtn.addEventListener('click', () => {
+    state.ui.paused = false;
+    state.ui.payrollOpen = true;
+  });
+
   muteBtn.addEventListener('click', toggleMute);
   settingsSoundBtn.addEventListener('click', toggleMute);
 
   payrollBtn.addEventListener('click', () => {
     if (state.gameOver) return;
+    state.ui.paused = false;
     state.ui.settingsOpen = false;
     state.ui.payrollOpen = !state.ui.payrollOpen;
   });
 
   settingsBtn.addEventListener('click', () => {
     if (state.gameOver) return;
+    state.ui.paused = false;
     state.ui.payrollOpen = false;
     state.ui.settingsOpen = !state.ui.settingsOpen;
     resetConfirmBox.classList.add('hidden');
@@ -187,20 +210,29 @@ export function createUI(state) {
     resetGameState(state);
     resetConfirmBox.classList.add('hidden');
     state.ui.settingsOpen = false;
+    state.ui.paused = false;
     lastListSig = null;
   });
 
   window.addEventListener('keydown', (e) => {
+    if (state.gameOver) return;
     if (e.key === 'Escape') {
-      state.ui.payrollOpen = false;
-      state.ui.settingsOpen = false;
-      resetConfirmBox.classList.add('hidden');
+      if (state.ui.payrollOpen || state.ui.settingsOpen) {
+        state.ui.payrollOpen = false;
+        state.ui.settingsOpen = false;
+        resetConfirmBox.classList.add('hidden');
+      } else {
+        togglePause();
+      }
+    } else if (e.key === 'p' || e.key === 'P') {
+      togglePause();
     }
   });
 
   resumeBtn.addEventListener('click', () => {
     restoreCheckpoint(state);
     state.ui.payrollOpen = false;
+    state.ui.paused = false;
     lastListSig = null;
   });
 
@@ -256,11 +288,16 @@ export function createUI(state) {
       satEl.textContent = `${sat}%`;
       satPill.dataset.level = sat < 35 ? 'low' : sat < 65 ? 'mid' : 'high';
       payrollVal.textContent = cost > 0 ? `${secs}s (-${cost} €)` : '0 €';
+      pauseBtn.textContent = state.ui.paused ? '▶️' : '⏸️';
+      pauseBtn.classList.toggle('is-paused', Boolean(state.ui.paused));
       muteBtn.textContent = muted ? '🔇' : '🔊';
       overviewBtn.textContent = state.ui.overview ? '🎯 Centrer' : '🗺️ Carte';
       zoneEl.textContent = state.currentZone;
 
       if (mmCtx) drawMinimap(mmCtx, mmCanvas, state, collectAlerts(state));
+
+      const showPause = state.ui.paused && !state.gameOver && !state.ui.payrollOpen && !state.ui.settingsOpen;
+      pauseModal.classList.toggle('hidden', !showPause);
 
       if (state.ui.payrollOpen && !state.gameOver) {
         payrollModal.classList.remove('hidden');

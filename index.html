@@ -20,6 +20,7 @@
       <button type="button" class="hud-pill hud-btn" id="hud-payroll" title="Bilan &amp; Paie">💼 <span id="payroll-val">0 €</span></button>
     </div>
     <div class="hud-group">
+      <button type="button" class="hud-pill hud-btn" id="hud-pause" title="Mettre en pause (P / Échap)">⏸️</button>
       <button type="button" class="hud-pill hud-btn" id="hud-mute" title="Activer / Couper le son">🔊</button>
       <button type="button" class="hud-pill hud-btn" id="hud-settings" title="Paramètres &amp; Stats">⚙️</button>
       <div class="hud-pill" id="hud-zone">📍 <span id="zone-val">Place Centrale</span></div>
@@ -30,6 +31,16 @@
   <div id="minimap-wrap">
     <canvas id="minimap-canvas" width="128" height="128" title="Cliquer pour vue d'ensemble"></canvas>
     <button type="button" class="hud-pill hud-btn minimap-btn" id="btn-overview">🗺️ Carte</button>
+  </div>
+
+  <!-- Modale Pause -->
+  <div id="modal-pause" class="modal-overlay hidden">
+    <div class="modal-card modal-pause-card">
+      <h2>⏸️ Jeu en pause</h2>
+      <p class="modal-sub">Tout est figé (clients, paie, usure des machines). Prends le temps de souffler !</p>
+      <button type="button" id="pause-payroll-btn" class="modal-secondary">💼 Gérer les employés &amp; la paie</button>
+      <button type="button" id="pause-resume-btn" class="modal-primary">▶️ Reprendre la partie</button>
+    </div>
   </div>
 
   <!-- Modale Bilan / Paie -->
