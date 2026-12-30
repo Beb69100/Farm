@@ -21,8 +21,14 @@ const CUSTOMER_COLORS = [
 
 function spawnCustomer(reg, slotIndex) {
   const palette = CUSTOMER_COLORS[reg.nextCustomerId % CUSTOMER_COLORS.length];
+  const id = reg.nextCustomerId++;
+  // Affiche dans la bulle un produit réellement vendu (ex. fromage si en stock)
+  const inStock = reg.acceptedItems.filter((item) => reg.stock.includes(item));
+  const wantItem = inStock.length > 0
+    ? inStock[id % inStock.length]
+    : reg.acceptedItems[reg.acceptedItems.length - 1];
   reg.customers.push({
-    id: reg.nextCustomerId++,
+    id,
     x: reg.spawnPoint.x,
     y: reg.spawnPoint.y,
     slotIndex,
@@ -31,7 +37,7 @@ function spawnCustomer(reg, slotIndex) {
     angry: false,
     patience: MAX_PATIENCE,
     maxPatience: MAX_PATIENCE,
-    wantItem: reg.acceptedItems[reg.acceptedItems.length - 1],
+    wantItem,
     walkTimer: 0,
     shirt: palette.shirt,
     hair: palette.hair
@@ -63,12 +69,12 @@ function advanceQueue(reg, departedSlot) {
 }
 
 function pickSellableItem(reg, playerStack, allowPlayer) {
+  // Priorité stricte à l'ordre de reg.acceptedItems (ex. fromage 70 € avant pack 25 €),
+  // en stock caisse ou directement depuis le dos du joueur
   for (const id of reg.acceptedItems) {
     const idx = reg.stock.lastIndexOf(id);
     if (idx !== -1) { reg.stock.splice(idx, 1); return id; }
-  }
-  if (allowPlayer) {
-    for (const id of reg.acceptedItems) {
+    if (allowPlayer) {
       const taken = takeItemFromStack(playerStack, id);
       if (taken) return taken;
     }

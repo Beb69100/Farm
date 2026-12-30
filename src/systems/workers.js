@@ -48,9 +48,28 @@ function getZoneContext(state, islandId) {
   };
 }
 
+function getRegisterItemCap(ctx, itemId) {
+  const reg = ctx.register;
+  if (!reg || reg.acceptedItems.length <= 1) return reg ? reg.maxStock : 0;
+  // Si au moins 2 machines produisent pour cette caisse, limiter les produits secondaires
+  // (ex. milk_pack) à la moitié du stock pour que le produit premium (ex. cheese) ait toujours sa place
+  const activeTypes = reg.acceptedItems.filter((id) =>
+    ctx.machines.some((m) => m.unlocked && m.outputItem === id)
+  );
+  if (activeTypes.length <= 1 || reg.acceptedItems[0] === itemId) return reg.maxStock;
+  return Math.ceil(reg.maxStock / 2);
+}
+
+function canRegisterTake(ctx, itemId) {
+  const reg = ctx.register;
+  if (!reg || !reg.acceptedItems.includes(itemId) || reg.stock.length >= reg.maxStock) return false;
+  const countOfItem = reg.stock.filter((id) => id === itemId).length;
+  return countOfItem < getRegisterItemCap(ctx, itemId);
+}
+
 function getDeliveryTarget(ctx, itemId) {
   const { register: reg, truckZone: tz } = ctx;
-  const regOk = reg && reg.acceptedItems.includes(itemId) && reg.stock.length < reg.maxStock;
+  const regOk = canRegisterTake(ctx, itemId);
   const truckOk = tz?.unlocked && tz.itemId === itemId && tz.dockStock.length < tz.maxDock;
   if (regOk && (!truckOk || reg.stock.length < 4)) return { kind: 'reg', dest: centerOf(reg.standZone), reg };
   if (truckOk) return { kind: 'truck', dest: centerOf(tz.dockZone), tz };
@@ -63,14 +82,19 @@ function tryDeliverFinished(emp, ctx, speed, dt) {
   const target = item ? getDeliveryTarget(ctx, item) : null;
   if (!target) return false;
   if (moveWorker(emp, target.dest.x, target.dest.y, speed, dt)) {
-    const ids = target.kind === 'reg' ? target.reg.acceptedItems : [target.tz.itemId];
-    const destArr = target.kind === 'reg' ? target.reg.stock : target.tz.dockStock;
-    const maxLen = target.kind === 'reg' ? target.reg.maxStock : target.tz.maxDock;
-    for (const id of ids) {
-      while (destArr.length < maxLen) {
-        const taken = takeItemFromStack(emp.stack, id);
+    if (target.kind === 'reg') {
+      for (const id of target.reg.acceptedItems) {
+        while (canRegisterTake(ctx, id)) {
+          const taken = takeItemFromStack(emp.stack, id);
+          if (!taken) break;
+          target.reg.stock.push(taken);
+        }
+      }
+    } else {
+      while (target.tz.dockStock.length < target.tz.maxDock) {
+        const taken = takeItemFromStack(emp.stack, target.tz.itemId);
         if (!taken) break;
-        destArr.push(taken);
+        target.tz.dockStock.push(taken);
       }
     }
   }
@@ -130,7 +154,12 @@ function pickOutputMachine(emp, ctx) {
     const ta = getDeliveryTarget(ctx, a.outputItem), tb = getDeliveryTarget(ctx, b.outputItem);
     const fA = ta.kind === 'reg' ? ta.reg.stock.length / ta.reg.maxStock : ta.tz.dockStock.length / ta.tz.maxDock;
     const fB = tb.kind === 'reg' ? tb.reg.stock.length / tb.reg.maxStock : tb.tz.dockStock.length / tb.tz.maxDock;
-    return Math.abs(fA - fB) > 0.15 ? fA - fB : b.output.length - a.output.length;
+    if (Math.abs(fA - fB) > 0.15) return fA - fB;
+    // Prioriser le produit premium (ex. fromage avant pack de lait)
+    const prioA = reg ? reg.acceptedItems.indexOf(a.outputItem) : 99;
+    const prioB = reg ? reg.acceptedItems.indexOf(b.outputItem) : 99;
+    if (prioA !== -1 && prioB !== -1 && prioA !== prioB) return prioA - prioB;
+    return b.output.length - a.output.length;
   })[0];
 }
 
@@ -212,15 +241,53 @@ function updateIslandWorker(state, emp, cap, speed, dt, slotIndex, teamSize) {
   }
 }
 
+// Le Fromager alimente la Fromagerie ET livre les fromages prêts à la caisse (anti-blocage)
 function updateCheesemaker(state, emp, cap, speed, dt) {
-  const cz = state.cowsZone, ch = cz.cheesery;
+  const cz = state.cowsZone, ch = cz.cheesery, reg = cz.register;
   if (!ch.unlocked) return;
-  if (emp.stack.length > 0 && ch.input.length < ch.maxInput) {
-    const d = centerOf(ch.inputZone);
-    if (moveWorker(emp, d.x, d.y, speed, dt)) while (emp.stack.length > 0 && ch.input.length < ch.maxInput) ch.input.push(emp.stack.pop());
+
+  // 1. Livrer les fromages déjà en main à la caisse
+  if (emp.stack.includes('cheese') && reg.stock.length < reg.maxStock) {
+    const d = centerOf(reg.standZone);
+    if (moveWorker(emp, d.x, d.y, speed, dt)) {
+      while (reg.stock.length < reg.maxStock) {
+        const taken = takeItemFromStack(emp.stack, 'cheese');
+        if (!taken) break;
+        reg.stock.push(taken);
+      }
+    }
     return;
   }
-  if (emp.stack.length < cap && ch.durability > 0 && ch.input.length < ch.maxInput && cz.milkCans.length > MIN_MILK_RESERVE) {
+
+  // 2. Déposer le lait porté si la fromagerie a de la place
+  const milkInStack = emp.stack.filter((id) => id === 'milk').length;
+  if (milkInStack > 0 && ch.input.length < ch.maxInput) {
+    const d = centerOf(ch.inputZone);
+    if (moveWorker(emp, d.x, d.y, speed, dt)) {
+      while (ch.input.length < ch.maxInput) {
+        const taken = takeItemFromStack(emp.stack, 'milk');
+        if (!taken) break;
+        ch.input.push(taken);
+      }
+    }
+    return;
+  }
+
+  // 3. Aller chercher les fromages produits dès que la caisse a de la place
+  if (ch.output.length > 0 && reg.stock.length < reg.maxStock) {
+    const maxCap = emp.stack.length >= cap ? cap + 2 : cap;
+    if (emp.stack.length < maxCap) {
+      const d = centerOf(ch.outputZone);
+      if (moveWorker(emp, d.x, d.y, speed, dt)) {
+        while (emp.stack.length < maxCap && ch.output.length > 0) emp.stack.push(ch.output.pop());
+      }
+      return;
+    }
+  }
+
+  // 4. Récolter du lait uniquement si la fromagerie peut encore en recevoir
+  const freeInput = ch.maxInput - ch.input.length;
+  if (emp.stack.length < cap && milkInStack < freeInput && ch.durability > 0 && cz.milkCans.length > MIN_MILK_RESERVE) {
     const can = cz.milkCans[cz.milkCans.length - 1];
     if (moveWorker(emp, can.x, can.y, speed, dt)) {
       const idx = cz.milkCans.indexOf(can);
