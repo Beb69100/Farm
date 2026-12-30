@@ -33,9 +33,17 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Enregistrement du Service Worker pour la PWA
+// Enregistrement du Service Worker pour la PWA (rechargement auto si une nouvelle version s'active)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) {
+      reloaded = true;
+      window.location.reload();
+    }
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 
 // Sauvegarde auto toutes les 5s et checkpoint sain toutes les 30s
