@@ -1,0 +1,10 @@
+{
+  "name": "Ma Ferme Idle",
+  "short_name": "Ferme Idle",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#5b9bd5",
+  "theme_color": "#5b9bd5",
+  "orientation": "any",
+  "icons": []
+}
