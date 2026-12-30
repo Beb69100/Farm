@@ -1,8 +1,9 @@
 import { ITEMS } from '../data/items.js';
-import { addFloatingText } from '../state.js';
+import { addFloatingText, getGlobalSatisfaction } from '../state.js';
 import { isInRect, takeItemFromStack } from './stack.js';
 
 const CUSTOMER_SPEED = 78;
+const MAX_PATIENCE = 24;
 const CUSTOMER_COLORS = [
   { shirt: '#6c8ebf', hair: '#5a3a22' },
   { shirt: '#d97b93', hair: '#d4a348' },
@@ -20,6 +21,10 @@ function spawnCustomer(reg, slotIndex) {
     slotIndex,
     state: 'entering',
     happy: false,
+    angry: false,
+    patience: MAX_PATIENCE,
+    maxPatience: MAX_PATIENCE,
+    wantItem: reg.acceptedItems[reg.acceptedItems.length - 1],
     walkTimer: 0,
     shirt: palette.shirt,
     hair: palette.hair
@@ -41,26 +46,96 @@ function moveToward(entity, tx, ty, speed, dt) {
   return false;
 }
 
-export function updateSales(state, dt) {
-  const reg = state.wheatZone?.register;
-  if (!reg) return;
+function advanceQueue(reg, departedSlot) {
+  for (const c of reg.customers) {
+    if (c.state !== 'leaving' && c.slotIndex > departedSlot) {
+      c.slotIndex -= 1;
+      c.state = 'entering';
+    }
+  }
+}
 
-  // 1. Apparition des clients jusqu'à la file max (4)
+function pickSellableItem(reg, playerStack, allowPlayer) {
+  for (const id of reg.acceptedItems) {
+    const idx = reg.stock.lastIndexOf(id);
+    if (idx !== -1) {
+      reg.stock.splice(idx, 1);
+      return id;
+    }
+  }
+  if (allowPlayer) {
+    for (const id of reg.acceptedItems) {
+      const taken = takeItemFromStack(playerStack, id);
+      if (taken) return taken;
+    }
+  }
+  return null;
+}
+
+function hasSellableItem(reg, playerStack, allowPlayer) {
+  for (const id of reg.acceptedItems) {
+    if (reg.stock.includes(id)) return true;
+    if (allowPlayer && playerStack.includes(id)) return true;
+  }
+  return false;
+}
+
+function completeSale(state, reg, frontCustomer, itemId) {
+  frontCustomer.state = 'leaving';
+  frontCustomer.happy = true;
+  const oldSlot = frontCustomer.slotIndex;
+  frontCustomer.slotIndex = -1;
+  advanceQueue(reg, oldSlot);
+
+  const price = ITEMS[itemId]?.sellPrice || 15;
+  reg.moneyPile.amount += price;
+  reg.satisfaction = Math.min(100, reg.satisfaction + 4);
+  state.stats.totalSales += 1;
+  if (reg.islandId === 'cows') state.stats.cowSales += 1;
+  addFloatingText(state, frontCustomer.x, frontCustomer.y - 34, `+${price} €`, '#a8f08a');
+}
+
+function collectMoneyPile(state, pile, dt) {
+  const p = state.player;
+  if (pile.amount > 0 && isInRect(p.x, p.y, pile, 12)) {
+    pile.collectTimer = (pile.collectTimer || 0) - dt;
+    if (pile.collectTimer <= 0) {
+      const chunk = Math.max(15, Math.ceil(pile.amount / 4));
+      const take = Math.min(pile.amount, chunk);
+      pile.amount -= take;
+      state.money += take;
+      state.stats.totalEarned += take;
+      pile.collectTimer = 0.06;
+      addFloatingText(state, p.x, p.y - 40, `+${take} €`, '#7dff7d');
+    }
+  } else {
+    pile.collectTimer = 0;
+  }
+}
+
+function updateRegister(state, reg, primaryMachine, dt) {
+  // 1. Taille de file et cadence dépendent de la satisfaction
+  const activeMax = reg.satisfaction < 25 ? 2 : reg.satisfaction < 55 ? 3 : reg.maxQueue;
   const activeQueue = reg.customers.filter((c) => c.state !== 'leaving');
-  if (activeQueue.length < reg.maxQueue) {
+  if (activeQueue.length < activeMax) {
     reg.spawnTimer -= dt;
     if (reg.spawnTimer <= 0) {
       spawnCustomer(reg, activeQueue.length);
-      reg.spawnTimer = 2.6 + Math.random() * 1.1;
+      const satPenalty = (100 - reg.satisfaction) * 0.06;
+      reg.spawnTimer = 2.6 + satPenalty + Math.random() * 1.0;
     }
   }
 
-  // 2. Déplacement des clients dans la file et vers la sortie
+  // 2. Déplacement et patience des clients
+  const machineBroken = primaryMachine && primaryMachine.durability <= 0;
+  const drainMult = machineBroken ? 1.35 : 1;
+
   for (let i = reg.customers.length - 1; i >= 0; i--) {
     const c = reg.customers[i];
     if (c.state === 'leaving') {
-      const done = moveToward(c, reg.spawnPoint.x, reg.spawnPoint.y, CUSTOMER_SPEED * 1.15, dt);
-      if (done) reg.customers.splice(i, 1);
+      if (moveToward(c, reg.spawnPoint.x, reg.spawnPoint.y, CUSTOMER_SPEED * 1.15, dt)) {
+        reg.customers.splice(i, 1);
+      }
       continue;
     }
 
@@ -68,59 +143,109 @@ export function updateSales(state, dt) {
     if (!target) continue;
     const arrived = moveToward(c, target.x, target.y, CUSTOMER_SPEED, dt);
     c.state = arrived ? 'waiting' : 'entering';
+
+    if (c.state === 'waiting') {
+      c.patience -= dt * drainMult;
+      if (c.patience <= 0) {
+        c.state = 'leaving';
+        c.angry = true;
+        const oldSlot = c.slotIndex;
+        c.slotIndex = -1;
+        advanceQueue(reg, oldSlot);
+        reg.satisfaction = Math.max(0, reg.satisfaction - 14);
+        addFloatingText(state, c.x, c.y - 36, '😠 Trop long !', '#ff7b7b');
+      }
+    }
   }
 
-  // 3. Vente stationnaire à la caisse
+  // 3. Vente par le joueur (stationnaire) ou le caissier actif
   const p = state.player;
+  const front = reg.customers.find((c) => c.state === 'waiting' && c.slotIndex === 0);
   const onStand = isInRect(p.x, p.y, reg.standZone, 6);
-  const frontCustomer = reg.customers.find((c) => c.state === 'waiting' && c.slotIndex === 0);
-  const hasBread = reg.stock.length > 0 || p.stack.includes('bread');
+  const cashier = state.employees.find(
+    (e) => e.islandId === reg.islandId && e.role === 'cashier' && !e.paused
+  );
 
-  if (onStand && !p.isMoving && frontCustomer && hasBread) {
+  if (onStand && !p.isMoving && front && hasSellableItem(reg, p.stack, true)) {
     reg.serveTimer += dt;
     if (reg.serveTimer >= reg.serveDuration) {
       reg.serveTimer = 0;
-
-      if (reg.stock.length > 0) {
-        reg.stock.pop();
-      } else {
-        takeItemFromStack(p.stack, 'bread');
-      }
-
-      frontCustomer.state = 'leaving';
-      frontCustomer.happy = true;
-      frontCustomer.slotIndex = -1;
-
-      // Décale le reste de la file vers l'avant
-      for (const c of reg.customers) {
-        if (c.state !== 'leaving' && c.slotIndex > 0) {
-          c.slotIndex -= 1;
-          c.state = 'entering';
-        }
-      }
-
-      const price = ITEMS.bread.sellPrice;
-      reg.moneyPile.amount += price;
-      state.stats.totalSales += 1;
-      addFloatingText(state, frontCustomer.x, frontCustomer.y - 34, `+${price} €`, '#a8f08a');
+      const item = pickSellableItem(reg, p.stack, true);
+      if (item) completeSale(state, reg, front, item);
     }
   } else {
     reg.serveTimer = 0;
   }
 
-  // 4. Ramassage des billets au sol
-  const pile = reg.moneyPile;
-  if (pile.amount > 0 && isInRect(p.x, p.y, pile, 12)) {
-    pile.collectTimer = (pile.collectTimer || 0) - dt;
-    if (pile.collectTimer <= 0) {
-      const take = Math.min(pile.amount, ITEMS.bread.sellPrice);
-      pile.amount -= take;
-      state.money += take;
-      state.stats.totalEarned += take;
-      pile.collectTimer = 0.07;
-      addFloatingText(state, p.x, p.y - 40, `+${take} €`, '#7dff7d');
+  if (cashier && front && reg.stock.length > 0 && reg.serveTimer === 0) {
+    reg.cashierTimer += dt;
+    if (reg.cashierTimer >= 0.65) {
+      reg.cashierTimer = 0;
+      const item = pickSellableItem(reg, p.stack, false);
+      if (item) completeSale(state, reg, front, item);
     }
   } else {
-    pile.collectTimer = 0;
+    reg.cashierTimer = 0;
+  }
+
+  collectMoneyPile(state, reg.moneyPile, dt);
+}
+
+function updateTruck(state, dt) {
+  const tz = state.cowsZone.truckZone;
+  if (!tz.unlocked) return;
+  const tr = tz.truck;
+
+  if (tr.state === 'away') {
+    tr.timer -= dt;
+    if (tr.timer <= 0) {
+      tr.state = 'arriving';
+      tr.y = 740;
+    }
+  } else if (tr.state === 'arriving') {
+    tr.y -= 115 * dt;
+    if (tr.y <= tr.targetY) {
+      tr.y = tr.targetY;
+      tr.state = 'parked';
+      tr.timer = 5.5;
+    }
+  } else if (tr.state === 'parked') {
+    if (tz.dockStock.length > 0) {
+      const count = tz.dockStock.length;
+      const bonus = count >= 3 ? 1.1 : 1;
+      const payout = Math.round(count * ITEMS.milk_bottle.sellPrice * bonus);
+      tz.dockStock.length = 0;
+      tz.moneyPile.amount += payout;
+      state.stats.totalSales += count;
+      state.stats.cowSales += count;
+      addFloatingText(state, tr.x - 20, tr.y - 40, `🚚 +${payout} € !`, '#ffe484');
+    }
+    tr.timer -= dt;
+    if (tr.timer <= 0) tr.state = 'leaving';
+  } else if (tr.state === 'leaving') {
+    tr.y += 120 * dt;
+    if (tr.y >= 740) {
+      tr.state = 'away';
+      tr.timer = 13;
+    }
+  }
+
+  collectMoneyPile(state, tz.moneyPile, dt);
+}
+
+export function updateSales(state, dt) {
+  updateRegister(state, state.wheatZone.register, state.wheatZone.mill, dt);
+
+  if (state.cowsZone.packMachine.unlocked) {
+    updateRegister(state, state.cowsZone.register, state.cowsZone.packMachine, dt);
+  }
+  updateTruck(state, dt);
+
+  if (!state.gameOver && getGlobalSatisfaction(state) <= 0) {
+    state.gameOver = {
+      reason: 'satisfaction',
+      title: 'Clients mécontents !',
+      message: 'La satisfaction globale est tombée à 0 %. Reprends au dernier checkpoint pour relancer la ferme.'
+    };
   }
 }

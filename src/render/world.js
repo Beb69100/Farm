@@ -1,11 +1,16 @@
+import { PAYROLL_PAD } from '../data/islands.js';
+import { getAllMachines } from '../state.js';
+import { getActivePayrollCost } from '../systems/workers.js';
 import {
   drawWater,
   drawIsland,
   drawBridge,
+  drawPayrollBoard,
   drawPad,
-  drawMillFloor,
+  drawMachineFloor,
   drawRegisterFloor,
-  drawMoneyPile
+  drawMoneyPile,
+  drawTruckZone
 } from './sprites.js';
 
 export function renderWorld(ctx, canvas, state, camera) {
@@ -14,26 +19,42 @@ export function renderWorld(ctx, canvas, state, camera) {
   ctx.save();
   ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
 
-  const wheatPlot = state.wheatZone?.plot;
   for (const isl of state.islands) {
-    drawIsland(ctx, isl, isl.id === 'wheat' ? wheatPlot : null);
+    const decor = isl.id === 'wheat' ? state.wheatZone.plot
+      : isl.id === 'cows' ? state.cowsZone.pasture : null;
+    drawIsland(ctx, isl, decor);
   }
   for (const br of state.bridges) {
     drawBridge(ctx, br);
   }
 
-  // Pads d'achat révélés au sol
+  // Panneau Bilan / Paie sur la Place Centrale
+  drawPayrollBoard(ctx, PAYROLL_PAD, getActivePayrollCost(state));
+
+  // Pads d'achat & réparation visibles au sol
   for (const pad of state.pads) {
     if (pad.unlocked && !pad.completed) {
       drawPad(ctx, pad, state.time);
     }
   }
 
-  // Zones au sol de l'Îlot Blé
-  if (state.wheatZone) {
-    drawMillFloor(ctx, state.wheatZone.mill);
-    drawRegisterFloor(ctx, state.wheatZone.register);
-    drawMoneyPile(ctx, state.wheatZone.register.moneyPile, state.time);
+  // Zones au sol des machines débloquées
+  for (const m of getAllMachines(state)) {
+    drawMachineFloor(ctx, m);
+  }
+
+  // Zones caisses & billets au sol
+  drawRegisterFloor(ctx, state.wheatZone.register);
+  drawMoneyPile(ctx, state.wheatZone.register.moneyPile, state.time);
+
+  if (state.cowsZone.packMachine.unlocked) {
+    drawRegisterFloor(ctx, state.cowsZone.register);
+    drawMoneyPile(ctx, state.cowsZone.register.moneyPile, state.time);
+  }
+
+  if (state.cowsZone.truckZone.unlocked) {
+    drawTruckZone(ctx, state.cowsZone.truckZone);
+    drawMoneyPile(ctx, state.cowsZone.truckZone.moneyPile, state.time);
   }
 
   ctx.restore();

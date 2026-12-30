@@ -16,8 +16,29 @@
     <div class="hud-group">
       <div class="hud-pill" id="hud-money">💰 <span id="money-val">0</span> €</div>
       <div class="hud-pill" id="hud-stack">🎒 <span id="stack-val">0/6</span></div>
+      <div class="hud-pill" id="hud-sat" data-level="high">😊 <span id="sat-val">100%</span></div>
+      <button type="button" class="hud-pill hud-btn" id="hud-payroll">💼 <span id="payroll-val">0 €</span></button>
     </div>
     <div class="hud-pill" id="hud-zone">📍 <span id="zone-val">Place Centrale</span></div>
+  </div>
+
+  <!-- Modale Bilan / Paie -->
+  <div id="modal-payroll" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>💼 Bilan &amp; Paie des employés</h2>
+      <p id="payroll-summary" class="modal-sub"></p>
+      <div id="payroll-list" class="payroll-list"></div>
+      <button type="button" id="payroll-close" class="modal-primary">Fermer</button>
+    </div>
+  </div>
+
+  <!-- Modale Game Over doux -->
+  <div id="modal-gameover" class="modal-overlay hidden">
+    <div class="modal-card modal-alert">
+      <h2 id="gameover-title">Fin de cycle / Faillite</h2>
+      <p id="gameover-msg" class="modal-sub"></p>
+      <button type="button" id="gameover-resume" class="modal-primary">Reprendre au dernier checkpoint</button>
+    </div>
   </div>
 
   <!-- Joystick virtuel (affiché au toucher / clic glissé) -->

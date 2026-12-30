@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ferme-idle-v2';
+const CACHE_NAME = 'ferme-idle-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -14,11 +14,16 @@ const ASSETS = [
   './src/systems/stack.js',
   './src/systems/production.js',
   './src/systems/sales.js',
+  './src/systems/workers.js',
   './src/systems/pads.js',
   './src/render/camera.js',
+  './src/render/spritePrimitives.js',
+  './src/render/spritesWorld.js',
+  './src/render/spritesActors.js',
   './src/render/sprites.js',
   './src/render/world.js',
-  './src/render/entities.js'
+  './src/render/entities.js',
+  './src/render/ui.js'
 ];
 
 self.addEventListener('install', (event) => {

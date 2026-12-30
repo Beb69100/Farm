@@ -1,8 +1,13 @@
+import { getAllMachines } from '../state.js';
 import {
   drawWheatPlant,
-  drawMill,
+  drawCow,
+  drawMilkCan,
+  drawMachine,
   drawRegister,
   drawCustomer,
+  drawEmployee,
+  drawTruck,
   drawPlayer,
   drawFloatingText
 } from './sprites.js';
@@ -11,30 +16,38 @@ export function renderEntities(ctx, canvas, state, camera) {
   ctx.save();
   ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
 
-  const wz = state.wheatZone;
-  if (wz) {
-    for (const plant of wz.plants) {
-      drawWheatPlant(ctx, plant, state.time);
-    }
-    drawMill(ctx, wz.mill);
-    drawRegister(ctx, wz.register);
+  for (const plant of state.wheatZone.plants) {
+    drawWheatPlant(ctx, plant, state.time);
+  }
+  for (const can of state.cowsZone.milkCans) {
+    drawMilkCan(ctx, can);
   }
 
-  // Tri en profondeur (Y) des personnages (joueur + clients)
-  const actors = [{ type: 'player', y: state.player.y, data: state.player }];
-  if (wz) {
-    for (const c of wz.register.customers) {
-      actors.push({ type: 'customer', y: c.y, data: c });
-    }
+  for (const m of getAllMachines(state)) {
+    drawMachine(ctx, m, state.time);
   }
+
+  drawRegister(ctx, state.wheatZone.register);
+  if (state.cowsZone.packMachine.unlocked) {
+    drawRegister(ctx, state.cowsZone.register);
+  }
+
+  drawTruck(ctx, state.cowsZone.truckZone);
+
+  // Tri en profondeur (Y) : joueur, clients, vaches et employés
+  const actors = [{ type: 'player', y: state.player.y, data: state.player }];
+  for (const c of state.wheatZone.register.customers) actors.push({ type: 'customer', y: c.y, data: c });
+  for (const c of state.cowsZone.register.customers) actors.push({ type: 'customer', y: c.y, data: c });
+  for (const cow of state.cowsZone.cows) actors.push({ type: 'cow', y: cow.y, data: cow });
+  for (const emp of state.employees) actors.push({ type: 'employee', y: emp.y, data: emp });
+
   actors.sort((a, b) => a.y - b.y);
 
-  for (const actor of actors) {
-    if (actor.type === 'player') {
-      drawPlayer(ctx, actor.data);
-    } else {
-      drawCustomer(ctx, actor.data);
-    }
+  for (const a of actors) {
+    if (a.type === 'player') drawPlayer(ctx, a.data);
+    else if (a.type === 'customer') drawCustomer(ctx, a.data);
+    else if (a.type === 'cow') drawCow(ctx, a.data, state.time);
+    else if (a.type === 'employee') drawEmployee(ctx, a.data);
   }
 
   for (const fx of state.effects) {

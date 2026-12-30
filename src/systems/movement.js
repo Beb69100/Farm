@@ -1,20 +1,28 @@
+import { getAllMachines } from '../state.js';
+
 const EDGE_MARGIN = 14;
 const OBSTACLE_PAD = 10;
 
-function isInsideObstacle(x, y, box) {
+function isInsideObstacle(x, y, box, pad = OBSTACLE_PAD) {
   return (
-    x >= box.x - OBSTACLE_PAD &&
-    x <= box.x + box.w + OBSTACLE_PAD &&
-    y >= box.y - OBSTACLE_PAD &&
-    y <= box.y + box.h + OBSTACLE_PAD
+    x >= box.x - pad &&
+    x <= box.x + box.w + pad &&
+    y >= box.y - pad &&
+    y <= box.y + box.h + pad
   );
 }
 
 function isPointWalkable(x, y, state) {
-  const wz = state.wheatZone;
-  if (wz) {
-    if (isInsideObstacle(x, y, wz.mill.body)) return false;
-    if (isInsideObstacle(x, y, wz.register.counter)) return false;
+  for (const m of getAllMachines(state)) {
+    if (m.unlocked && isInsideObstacle(x, y, m.body)) return false;
+  }
+
+  if (isInsideObstacle(x, y, state.wheatZone.register.counter)) return false;
+  if (state.cowsZone.packMachine.unlocked && isInsideObstacle(x, y, state.cowsZone.register.counter)) {
+    return false;
+  }
+  if (state.cowsZone.truckZone.unlocked && isInsideObstacle(x, y, state.cowsZone.truckZone.bay, 6)) {
+    return false;
   }
 
   for (const isl of state.islands) {
@@ -42,17 +50,14 @@ export function updateMovement(state, inputVec, dt) {
   const p = state.player;
   const moving = Math.hypot(inputVec.x, inputVec.y) > 0.05;
   p.isMoving = moving;
-
   if (!moving) return;
 
   const dx = inputVec.x * p.speed * dt;
   const dy = inputVec.y * p.speed * dt;
 
-  // Déplacement avec glissement propre le long des bords et obstacles
   if (isPointWalkable(p.x + dx, p.y, state)) p.x += dx;
   if (isPointWalkable(p.x, p.y + dy, state)) p.y += dy;
 
-  // Direction du personnage
   if (Math.abs(inputVec.x) > Math.abs(inputVec.y)) {
     p.facing = inputVec.x > 0 ? 'right' : 'left';
   } else {
@@ -61,7 +66,6 @@ export function updateMovement(state, inputVec, dt) {
 
   p.walkTimer += dt * 10;
 
-  // Mise à jour du nom de la zone courante
   for (const isl of state.islands) {
     if (
       isl.unlocked &&
