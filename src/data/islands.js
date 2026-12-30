@@ -74,7 +74,7 @@ export function createInitialWheatZone() {
       body: { x: 530, y: -158, w: 92, h: 92 },
       inputZone: { x: 462, y: -130, w: 54, h: 56 },
       outputZone: { x: 548, y: -52, w: 58, h: 50 },
-      maxInput: 10, maxOutput: 8, processDuration: 1.2, wearPerCycle: 7, repairCost: 25
+      maxInput: 10, maxOutput: 8, processDuration: 1.2, wearPerCycle: 2, repairCost: 25
     }),
     register: createRegister({
       id: 'wheat_register', islandId: 'wheat', acceptedItems: ['bread'],
@@ -97,7 +97,7 @@ export function createInitialCowsZone() {
       body: { x: 42, y: 256, w: 80, h: 78 },
       inputZone: { x: -18, y: 276, w: 50, h: 50 },
       outputZone: { x: 54, y: 344, w: 56, h: 48 },
-      maxInput: 8, maxOutput: 8, processDuration: 1.4, wearPerCycle: 8, repairCost: 35
+      maxInput: 8, maxOutput: 8, processDuration: 1.4, wearPerCycle: 2.2, repairCost: 35
     }),
     bottleMachine: createMachine({
       id: 'bottle_machine', name: 'Embouteilleuse', kind: 'bottle', unlocked: false,
@@ -105,7 +105,7 @@ export function createInitialCowsZone() {
       body: { x: -44, y: 516, w: 78, h: 74 },
       inputZone: { x: -102, y: 534, w: 50, h: 50 },
       outputZone: { x: -102, y: 594, w: 54, h: 46 },
-      maxInput: 8, maxOutput: 8, processDuration: 1.8, wearPerCycle: 9, repairCost: 45
+      maxInput: 8, maxOutput: 8, processDuration: 1.8, wearPerCycle: 2.5, repairCost: 45
     }),
     cheesery: createMachine({
       id: 'cheesery', name: 'Fromagerie', kind: 'cheese', unlocked: false,
@@ -113,7 +113,7 @@ export function createInitialCowsZone() {
       body: { x: -428, y: 452, w: 86, h: 78 },
       inputZone: { x: -332, y: 468, w: 48, h: 48 },
       outputZone: { x: -332, y: 526, w: 54, h: 46 },
-      maxInput: 6, maxOutput: 6, processDuration: 2.5, wearPerCycle: 10, repairCost: 55
+      maxInput: 6, maxOutput: 6, processDuration: 2.5, wearPerCycle: 2.8, repairCost: 55
     }),
     register: createRegister({
       id: 'cows_register', islandId: 'cows', acceptedItems: ['cheese', 'milk_pack'],

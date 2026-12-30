@@ -77,7 +77,7 @@ export function createExtraZones() {
           body: { x: -58, y: 864, w: 78, h: 74 },
           inputZone: { x: -116, y: 874, w: 48, h: 48 },
           outputZone: { x: -48, y: 946, w: 54, h: 44 },
-          maxInput: 8, maxOutput: 8, processDuration: 1.5, wearPerCycle: 7, repairCost: 50
+          maxInput: 8, maxOutput: 8, processDuration: 1.5, wearPerCycle: 2.2, repairCost: 50
         })
       ],
       register: makeRegister({
@@ -102,7 +102,7 @@ export function createExtraZones() {
           body: { x: 434, y: 868, w: 80, h: 74 },
           inputZone: { x: 374, y: 882, w: 48, h: 48 },
           outputZone: { x: 446, y: 950, w: 56, h: 44 },
-          maxInput: 8, maxOutput: 8, processDuration: 1.6, wearPerCycle: 7, repairCost: 70
+          maxInput: 8, maxOutput: 8, processDuration: 1.6, wearPerCycle: 2.2, repairCost: 70
         })
       ],
       register: makeRegister({
@@ -135,7 +135,7 @@ export function createExtraZones() {
           body: { x: 114, y: -626, w: 84, h: 76 },
           inputZone: { x: 56, y: -608, w: 48, h: 48 },
           outputZone: { x: 126, y: -540, w: 56, h: 44 },
-          maxInput: 10, maxOutput: 10, processDuration: 1.5, wearPerCycle: 8, repairCost: 95
+          maxInput: 10, maxOutput: 10, processDuration: 1.5, wearPerCycle: 2.4, repairCost: 95
         })
       ],
       truckZone: makeTruckZone({
@@ -159,7 +159,7 @@ export function createExtraZones() {
           body: { x: 618, y: -630, w: 82, h: 74 },
           inputZone: { x: 558, y: -616, w: 48, h: 48 },
           outputZone: { x: 630, y: -546, w: 56, h: 44 },
-          maxInput: 8, maxOutput: 8, processDuration: 1.7, wearPerCycle: 8, repairCost: 110
+          maxInput: 8, maxOutput: 8, processDuration: 1.7, wearPerCycle: 2.4, repairCost: 110
         })
       ],
       register: makeRegister({
@@ -192,7 +192,7 @@ export function createExtraZones() {
           body: { x: -556, y: -162, w: 72, h: 66 },
           inputZone: { x: -612, y: -152, w: 46, h: 46 },
           outputZone: { x: -474, y: -152, w: 50, h: 46 },
-          maxInput: 8, maxOutput: 8, processDuration: 1.7, wearPerCycle: 7, repairCost: 130
+          maxInput: 8, maxOutput: 8, processDuration: 1.7, wearPerCycle: 2.2, repairCost: 130
         }),
         makeMachine({
           id: 'apiary_loom', name: 'Tissage', kind: 'loom', unlocked: false,
@@ -200,7 +200,7 @@ export function createExtraZones() {
           body: { x: -556, y: -32, w: 72, h: 66 },
           inputZone: { x: -612, y: -20, w: 46, h: 46 },
           outputZone: { x: -474, y: -20, w: 50, h: 46 },
-          maxInput: 8, maxOutput: 8, processDuration: 1.9, wearPerCycle: 8, repairCost: 150
+          maxInput: 8, maxOutput: 8, processDuration: 1.9, wearPerCycle: 2.4, repairCost: 150
         })
       ],
       register: makeRegister({
@@ -225,7 +225,7 @@ export function createExtraZones() {
           body: { x: -534, y: -628, w: 80, h: 74 },
           inputZone: { x: -592, y: -614, w: 48, h: 48 },
           outputZone: { x: -522, y: -544, w: 56, h: 44 },
-          maxInput: 10, maxOutput: 8, processDuration: 1.4, wearPerCycle: 7, repairCost: 190
+          maxInput: 10, maxOutput: 8, processDuration: 1.4, wearPerCycle: 2.2, repairCost: 190
         })
       ],
       register: makeRegister({

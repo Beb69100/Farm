@@ -18,6 +18,9 @@ function emp(id, islandId, role, name, salary, baseSpeed, baseCap, shirt, x, y) 
 }
 
 export const EMPLOYEE_SPECS = {
+  central_mechanic: emp('central_mechanic', 'central', 'mechanic', 'Technicien', 18, 150, 0, '#e67e22', -98, 60),
+  central_collector: emp('central_collector', 'central', 'collector', 'Collecteur', 26, 165, 0, '#2e9e64', -98, 102),
+
   wheat_worker_1: emp('wheat_worker_1', 'wheat', 'worker', 'Ouvrier Blé #1', 12, 92, 2, '#4f8fc0', 352, 12),
   wheat_worker_2: emp('wheat_worker_2', 'wheat', 'worker', 'Ouvrier Blé #2', 16, 92, 2, '#3e7ca8', 400, 12),
   wheat_cashier: emp('wheat_cashier', 'wheat', 'cashier', 'Caissier Blé', 20, 0, 0, '#56a868', 546, 92),
@@ -59,7 +62,7 @@ export function getUpgradePrice(basePrice, growth, level) {
 function makePad(cfg) {
   return {
     paid: 0, level: 0, maxLevel: 1, priceGrowth: 1, repeatable: false,
-    unlocked: false, completed: false, payAcc: 0, cooldown: 0,
+    unlocked: false, completed: false, payAcc: 0, holdTimer: 0, cooldown: 0,
     price: cfg.basePrice, ...cfg
   };
 }
@@ -79,9 +82,11 @@ function makeTeamPads(islandId, reqMachine, rowY, xs, w, prices, hasCashier = tr
 
 export function createInitialPads() {
   return [
-    // --- Place Centrale (Améliorations + 3 ponts) ---
+    // --- Place Centrale (Améliorations, Services globaux & 3 ponts) ---
     makePad({ id: 'upgrade_speed', type: 'upgrade', stat: 'speed', label: 'Vitesse +20%', x: -144, y: -116, w: 92, h: 54, basePrice: 50, priceGrowth: 1.6, repeatable: true, maxLevel: 8, revealRule: { minSales: 1 } }),
     makePad({ id: 'upgrade_stack', type: 'upgrade', stat: 'maxStack', label: 'Pile +3', x: 52, y: -116, w: 92, h: 54, basePrice: 60, priceGrowth: 1.6, repeatable: true, maxLevel: 8, revealRule: { minSales: 1 } }),
+    makePad({ id: 'hire_central_mechanic', type: 'hire', employeeId: 'central_mechanic', label: '🔧 Technicien', x: -146, y: 42, w: 94, h: 38, basePrice: 120, revealRule: { minSales: 4 } }),
+    makePad({ id: 'hire_central_collector', type: 'hire', employeeId: 'central_collector', label: '💰 Collecteur', x: -146, y: 86, w: 94, h: 38, basePrice: 320, revealRule: { requiresIsland: 'cows' } }),
     makePad({ id: 'bridge_central_cows', type: 'bridge', bridgeId: 'central_cows', islandId: 'cows', label: 'Pont Vaches', x: -44, y: 74, w: 88, h: 50, basePrice: 250, revealRule: { minEarned: 100 } }),
     makePad({ id: 'bridge_central_forest', type: 'bridge', bridgeId: 'central_forest', islandId: 'forest', label: 'Pont Forêt', x: -44, y: -126, w: 88, h: 50, basePrice: 2500, revealRule: { requiresIsland: 'orchard' } }),
     makePad({ id: 'bridge_central_apiary', type: 'bridge', bridgeId: 'central_apiary', islandId: 'apiary', label: 'Pont Rucher', x: -146, y: -26, w: 84, h: 52, basePrice: 7500, revealRule: { requiresIsland: 'river' } }),
@@ -94,22 +99,22 @@ export function createInitialPads() {
     makePad({ id: 'repair_mill', type: 'repair', machineId: 'mill', label: 'Réparer', x: 462, y: -56, w: 74, h: 48, basePrice: 25 }),
     makePad({ id: 'bridge_wheat_river', type: 'bridge', bridgeId: 'wheat_river', islandId: 'river', label: 'Pont Rivière', x: 438, y: -182, w: 84, h: 48, basePrice: 4500, revealRule: { requiresIsland: 'forest' } }),
 
-    // --- Îlot Vaches ---
-    makePad({ id: 'buy_cow', type: 'cow', label: '+1 Vache', x: -124, y: 258, w: 94, h: 54, basePrice: 60, priceGrowth: 1.28, repeatable: true, maxLevel: 10, revealRule: { requiresIsland: 'cows' } }),
+    // --- Îlot Vaches (couloirs pont central & pont poules dégagés) ---
+    makePad({ id: 'buy_cow', type: 'cow', label: '+1 Vache', x: -134, y: 356, w: 86, h: 46, basePrice: 60, priceGrowth: 1.28, repeatable: true, maxLevel: 10, revealRule: { requiresIsland: 'cows' } }),
     makePad({ id: 'unlock_pack_machine', type: 'machine', machineId: 'pack_machine', label: 'Machine Packs', x: 24, y: 274, w: 108, h: 58, basePrice: 120, revealRule: { requiresIsland: 'cows', minCows: 1 } }),
     makePad({ id: 'unlock_bottle_machine', type: 'machine', machineId: 'bottle_machine', label: 'Bouteilles+Camion', x: -56, y: 524, w: 120, h: 58, basePrice: 220, revealRule: { requiresMachine: 'pack_machine', minCowSales: 2 } }),
     makePad({ id: 'unlock_cheesery', type: 'machine', machineId: 'cheesery', label: 'Fromagerie', x: -424, y: 466, w: 112, h: 58, basePrice: 340, revealRule: { requiresMachine: 'bottle_machine' } }),
-    makePad({ id: 'hire_cow_worker_1', type: 'hire', employeeId: 'cow_worker_1', label: 'Ouvrier 1', x: -436, y: 612, w: 74, h: 50, basePrice: 140, revealRule: { requiresMachine: 'pack_machine' } }),
-    makePad({ id: 'hire_cow_worker_2', type: 'hire', employeeId: 'cow_worker_2', label: 'Ouvrier 2', x: -356, y: 612, w: 74, h: 50, basePrice: 240, revealRule: { requiresEmployee: 'cow_worker_1' } }),
-    makePad({ id: 'cap_cow_workers', type: 'workerCap', islandId: 'cows', label: 'Cap. Ouv.', x: -276, y: 612, w: 74, h: 50, basePrice: 160, priceGrowth: 1.65, repeatable: true, maxLevel: 5, revealRule: { requiresEmployee: 'cow_worker_1' } }),
-    makePad({ id: 'hire_cow_cashier', type: 'hire', employeeId: 'cow_cashier', label: 'Caissier', x: -196, y: 612, w: 74, h: 50, basePrice: 300, revealRule: { requiresEmployee: 'cow_worker_1', requiresMachine: 'pack_machine' } }),
+    makePad({ id: 'hire_cow_worker_1', type: 'hire', employeeId: 'cow_worker_1', label: 'Ouvrier 1', x: -436, y: 678, w: 94, h: 48, basePrice: 140, revealRule: { requiresMachine: 'pack_machine' } }),
+    makePad({ id: 'hire_cow_worker_2', type: 'hire', employeeId: 'cow_worker_2', label: 'Ouvrier 2', x: -334, y: 678, w: 94, h: 48, basePrice: 240, revealRule: { requiresEmployee: 'cow_worker_1' } }),
+    makePad({ id: 'cap_cow_workers', type: 'workerCap', islandId: 'cows', label: 'Cap. Ouv.', x: -108, y: 678, w: 88, h: 48, basePrice: 160, priceGrowth: 1.65, repeatable: true, maxLevel: 5, revealRule: { requiresEmployee: 'cow_worker_1' } }),
+    makePad({ id: 'hire_cow_cashier', type: 'hire', employeeId: 'cow_cashier', label: 'Caissier', x: -12, y: 678, w: 88, h: 48, basePrice: 300, revealRule: { requiresEmployee: 'cow_worker_1', requiresMachine: 'pack_machine' } }),
     makePad({ id: 'repair_pack', type: 'repair', machineId: 'pack_machine', label: 'Réparer', x: -22, y: 336, w: 68, h: 44, basePrice: 35 }),
     makePad({ id: 'repair_bottle', type: 'repair', machineId: 'bottle_machine', label: 'Réparer', x: -44, y: 598, w: 74, h: 42, basePrice: 45 }),
     makePad({ id: 'repair_cheesery', type: 'repair', machineId: 'cheesery', label: 'Réparer', x: -426, y: 538, w: 80, h: 42, basePrice: 55 }),
     makePad({ id: 'bridge_cows_coop', type: 'bridge', bridgeId: 'cows_coop', islandId: 'coop', label: 'Pont Poules', x: -222, y: 676, w: 96, h: 52, basePrice: 600, revealRule: { requiresIsland: 'cows' } }),
 
-    // --- 1. Îlot Poulailler ---
-    makePad({ id: 'buy_hen', type: 'animal', zoneId: 'coop', label: '+1 Poule', x: -218, y: 874, w: 84, h: 48, basePrice: 90, priceGrowth: 1.3, repeatable: true, maxLevel: 8, revealRule: { requiresIsland: 'coop' } }),
+    // --- 1. Îlot Poulailler (sortie pont dégagée) ---
+    makePad({ id: 'buy_hen', type: 'animal', zoneId: 'coop', label: '+1 Poule', x: -420, y: 1020, w: 84, h: 46, basePrice: 90, priceGrowth: 1.3, repeatable: true, maxLevel: 8, revealRule: { requiresIsland: 'coop' } }),
     makePad({ id: 'unlock_coop_packer', type: 'machine', machineId: 'coop_packer', label: 'Atelier Œufs', x: -64, y: 874, w: 92, h: 54, basePrice: 260, revealRule: { requiresIsland: 'coop', minZoneAnimals: { zone: 'coop', count: 1 } } }),
     makePad({ id: 'repair_coop', type: 'repair', machineId: 'coop_packer', label: 'Réparer', x: -124, y: 940, w: 64, h: 42, basePrice: 50 }),
     makePad({ id: 'bridge_coop_orchard', type: 'bridge', bridgeId: 'coop_orchard', islandId: 'orchard', label: 'Pont Verger', x: -56, y: 1126, w: 84, h: 48, basePrice: 1200, revealRule: { requiresIsland: 'coop' } }),
@@ -120,17 +125,22 @@ export function createInitialPads() {
     makePad({ id: 'repair_orchard', type: 'repair', machineId: 'orchard_press', label: 'Réparer', x: 366, y: 944, w: 66, h: 42, basePrice: 70 }),
     ...makeTeamPads('orchard', 'orchard_press', 1146, [248, 344, 440, 540], 88, [380, 620, 440, 720]),
 
-    // --- 3. Îlot Forêt & Scierie ---
+    // --- 3. Îlot Forêt & Scierie (couloir central du pont dégagé) ---
     makePad({ id: 'unlock_forest_sawmill', type: 'machine', machineId: 'forest_sawmill', label: 'Scierie+Camion', x: 102, y: -616, w: 104, h: 56, basePrice: 750, revealRule: { requiresIsland: 'forest' } }),
     makePad({ id: 'upgrade_forest_tool', type: 'forestTool', label: 'Scie manuelle', x: -186, y: -396, w: 116, h: 54, basePrice: 450, repeatable: true, maxLevel: 4, revealRule: { requiresIsland: 'forest' } }),
     makePad({ id: 'repair_forest', type: 'repair', machineId: 'forest_sawmill', label: 'Réparer', x: 52, y: -546, w: 66, h: 42, basePrice: 95 }),
     makePad({ id: 'bridge_forest_greenhouse', type: 'bridge', bridgeId: 'forest_greenhouse', islandId: 'greenhouse', label: 'Pont Serre', x: -206, y: -484, w: 88, h: 52, basePrice: 12000, revealRule: { requiresIsland: 'apiary' } }),
-    ...makeTeamPads('forest', 'forest_sawmill', -320, [-196, -92, 12], 94, [650, 1050, 750], false),
+    makePad({ id: 'hire_forest_w1', type: 'hire', employeeId: 'forest_worker_1', label: 'Ouvrier 1', x: -206, y: -302, w: 74, h: 46, basePrice: 650, revealRule: { requiresMachine: 'forest_sawmill' } }),
+    makePad({ id: 'hire_forest_w2', type: 'hire', employeeId: 'forest_worker_2', label: 'Ouvrier 2', x: -126, y: -302, w: 74, h: 46, basePrice: 1050, revealRule: { requiresEmployee: 'forest_worker_1' } }),
+    makePad({ id: 'cap_forest_w', type: 'workerCap', islandId: 'forest', label: 'Cap. Ouv.', x: 56, y: -302, w: 84, h: 46, basePrice: 750, priceGrowth: 1.65, repeatable: true, maxLevel: 5, revealRule: { requiresEmployee: 'forest_worker_1' } }),
 
-    // --- 4. Îlot Rivière ---
+    // --- 4. Îlot Rivière (couloir pont dégagé) ---
     makePad({ id: 'unlock_river_smoker', type: 'machine', machineId: 'river_smoker', label: 'Fumoir', x: 612, y: -620, w: 94, h: 54, basePrice: 1200, revealRule: { requiresIsland: 'river' } }),
     makePad({ id: 'repair_river', type: 'repair', machineId: 'river_smoker', label: 'Réparer', x: 554, y: -552, w: 66, h: 42, basePrice: 110 }),
-    ...makeTeamPads('river', 'river_smoker', -366, [344, 448, 552, 658], 94, [950, 1500, 1100, 1750]),
+    makePad({ id: 'hire_river_w1', type: 'hire', employeeId: 'river_worker_1', label: 'Ouvrier 1', x: 336, y: -350, w: 92, h: 46, basePrice: 950, revealRule: { requiresMachine: 'river_smoker' } }),
+    makePad({ id: 'hire_river_w2', type: 'hire', employeeId: 'river_worker_2', label: 'Ouvrier 2', x: 530, y: -350, w: 74, h: 46, basePrice: 1500, revealRule: { requiresEmployee: 'river_worker_1' } }),
+    makePad({ id: 'cap_river_w', type: 'workerCap', islandId: 'river', label: 'Cap. Ouv.', x: 610, y: -350, w: 74, h: 46, basePrice: 1100, priceGrowth: 1.65, repeatable: true, maxLevel: 5, revealRule: { requiresEmployee: 'river_worker_1' } }),
+    makePad({ id: 'hire_river_cash', type: 'hire', employeeId: 'river_cashier', label: 'Caissier', x: 690, y: -350, w: 74, h: 46, basePrice: 1750, revealRule: { requiresEmployee: 'river_worker_1', requiresMachine: 'river_smoker' } }),
 
     // --- 5. Îlot Rucher & Moutons ---
     makePad({ id: 'buy_sheep', type: 'animal', zoneId: 'apiary', label: '+1 Mouton', x: -626, y: 36, w: 66, h: 42, basePrice: 600, priceGrowth: 1.4, repeatable: true, maxLevel: 4, revealRule: { requiresIsland: 'apiary' } }),

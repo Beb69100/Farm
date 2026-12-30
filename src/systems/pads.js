@@ -151,18 +151,44 @@ function completePad(pad, state) {
 
 export function updatePads(state, dt) {
   const p = state.player;
-  const onPayroll = isInRect(p.x, p.y, PAYROLL_PAD, 4);
-  if (onPayroll && !state.ui.payrollPadInside) state.ui.payrollOpen = true;
-  state.ui.payrollPadInside = onPayroll;
+  const onPayroll = isInRect(p.x, p.y, PAYROLL_PAD, 2);
+  if (onPayroll) {
+    if (!state.ui.payrollPadInside) {
+      state.ui.payrollHoldTimer = (state.ui.payrollHoldTimer || 0) + dt;
+      const req = p.isMoving ? 0.5 : 0.22;
+      if (state.ui.payrollHoldTimer >= req) {
+        state.ui.payrollOpen = true;
+        state.ui.payrollPadInside = true;
+      }
+    }
+  } else {
+    state.ui.payrollPadInside = false;
+    state.ui.payrollHoldTimer = 0;
+  }
 
   for (const pad of state.pads) {
     checkReveal(pad, state);
     if (!pad.unlocked || pad.completed) continue;
     if (pad.cooldown > 0) pad.cooldown = Math.max(0, pad.cooldown - dt);
 
-    const standing = isInRect(p.x, p.y, pad, 4);
-    if (!standing) { pad.payAcc = 0; pad.cooldown = 0; continue; }
-    if (pad.cooldown > 0 || state.money < 1) continue;
+    const standing = isInRect(p.x, p.y, pad, 2);
+    if (!standing) {
+      pad.payAcc = 0;
+      pad.holdTimer = 0;
+      pad.cooldown = 0;
+      continue;
+    }
+    if (pad.cooldown > 0 || state.money < 1) {
+      pad.holdTimer = 0;
+      continue;
+    }
+
+    // Délai anti-activation involontaire : rapide à l'arrêt, plus long si on traverse en courant
+    const holdDelay = p.isMoving ? 0.55 : 0.22;
+    if (pad.paid === 0 && (pad.holdTimer || 0) < holdDelay) {
+      pad.holdTimer = (pad.holdTimer || 0) + dt;
+      continue;
+    }
 
     const remaining = pad.price - pad.paid;
     const rate = Math.max(60, pad.price / 1.05);
@@ -177,7 +203,11 @@ export function updatePads(state, dt) {
         if (Math.random() < 0.35) {
           spawnTransfer(state, 'cash', p.x, p.y - 22, pad.x + pad.w / 2, pad.y + pad.h / 2);
         }
-        if (pad.paid >= pad.price) { pad.payAcc = 0; completePad(pad, state); }
+        if (pad.paid >= pad.price) {
+          pad.payAcc = 0;
+          pad.holdTimer = 0;
+          completePad(pad, state);
+        }
       }
     }
   }

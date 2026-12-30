@@ -204,10 +204,16 @@ export function drawPad(ctx, pad, time) {
 
   const suffix = pad.repeatable && pad.type !== 'forestTool' && pad.level > 0 ? ` (N${pad.level + 1})` : '';
   const prefix = isRepair ? '🔧 ' : pad.type === 'forestTool' ? '🪓 ' : '';
-  drawLabel(ctx, `${prefix}${pad.label}${suffix}`, pad.x + pad.w / 2, pad.y + 18, '#fff6e0', 9.5);
-  drawLabel(ctx, `${remaining} €`, pad.x + pad.w / 2, pad.y + 34, '#ffe082', 11.5);
-  fillRound(ctx, pad.x + 8, pad.y + pad.h - 9, pad.w - 16, 4.5, 2, 'rgba(255,255,255,0.2)');
-  if (ratio > 0) fillRound(ctx, pad.x + 8, pad.y + pad.h - 9, (pad.w - 16) * ratio, 4.5, 2, '#7dff7d');
+  const compact = pad.h <= 40;
+  drawLabel(ctx, `${prefix}${pad.label}${suffix}`, pad.x + pad.w / 2, pad.y + (compact ? 14 : 18), '#fff6e0', compact ? 9 : 9.5);
+  drawLabel(ctx, `${remaining} €`, pad.x + pad.w / 2, pad.y + (compact ? 26 : 34), '#ffe082', compact ? 10.5 : 11.5);
+  fillRound(ctx, pad.x + 8, pad.y + pad.h - 8, pad.w - 16, 4, 2, 'rgba(255,255,255,0.2)');
+  if (ratio > 0) {
+    fillRound(ctx, pad.x + 8, pad.y + pad.h - 8, (pad.w - 16) * ratio, 4, 2, '#7dff7d');
+  } else if (pad.holdTimer > 0) {
+    const holdRatio = Math.min(1, pad.holdTimer / 0.22);
+    fillRound(ctx, pad.x + 8, pad.y + pad.h - 8, (pad.w - 16) * holdRatio, 4, 2, '#ffe082');
+  }
 }
 
 export function drawMachineFloor(ctx, m) {

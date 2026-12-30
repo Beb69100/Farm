@@ -210,6 +210,7 @@ export function createUI(state) {
       return;
     }
     const groups = [
+      { id: 'central', title: '🏡 Services de la Ferme' },
       { id: 'wheat', title: '🌾 Îlot Blé' },
       { id: 'cows', title: '🐄 Îlot Vaches' },
       { id: 'coop', title: '🐔 Îlot Poulailler' },

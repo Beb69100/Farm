@@ -237,6 +237,18 @@ export function drawEmployee(ctx, emp) {
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -24 - bob, 8.5, 0, Math.PI * 2); ctx.stroke();
   if (emp.role === 'cheesemaker') {
     fillRound(ctx, -8, -38 - bob, 16, 10, 4, '#fff'); strokeRound(ctx, -8, -38 - bob, 16, 10, 4, OUTLINE, 1.4);
+  } else if (emp.role === 'mechanic') {
+    // Casque de maintenance jaune + clé à molette
+    fillRound(ctx, -10, -34 - bob, 20, 7, 4, '#f6c343');
+    strokeRound(ctx, -10, -34 - bob, 20, 7, 4, OUTLINE, 1.4);
+    fillRound(ctx, 9, -16 - bob, 4, 10, 1.5, '#cbd5e0');
+    strokeRound(ctx, 9, -16 - bob, 4, 10, 1.5, OUTLINE, 1.1);
+  } else if (emp.role === 'collector') {
+    // Casquette dorée + sacoche d'argent
+    fillRound(ctx, -9, -33 - bob, 18, 6, 3, '#d4a017');
+    strokeRound(ctx, -9, -33 - bob, 18, 6, 3, OUTLINE, 1.4);
+    fillRound(ctx, 7, -14 - bob, 8, 8, 2.5, '#e9c46a');
+    strokeRound(ctx, 7, -14 - bob, 8, 8, 2.5, OUTLINE, 1.2);
   } else {
     fillRound(ctx, -9, -33 - bob, 18, 6, 3, emp.role === 'cashier' ? '#2f855a' : '#2c5282');
     strokeRound(ctx, -9, -33 - bob, 18, 6, 3, OUTLINE, 1.4);
