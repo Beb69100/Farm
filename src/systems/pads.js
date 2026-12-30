@@ -2,6 +2,7 @@ import { PAYROLL_PAD } from '../data/islands.js';
 import {
   BASE_PLAYER_SPEED,
   BASE_MAX_STACK,
+  FOREST_TOOLS,
   getUpgradePrice
 } from '../data/upgrades.js';
 import {
@@ -10,24 +11,21 @@ import {
   hireEmployee,
   saveCheckpoint,
   saveState,
-  spawnCowEntity
+  spawnCowEntity,
+  spawnZoneAnimal
 } from '../state.js';
 import { isInRect } from './stack.js';
 
 function checkReveal(pad, state) {
   if (pad.type === 'repair') {
     const m = getMachineById(state, pad.machineId);
-    if (!m || !m.unlocked) {
-      pad.unlocked = false;
-      return;
-    }
+    if (!m || !m.unlocked) { pad.unlocked = false; return; }
     if (m.durability < 70) {
       if (!pad.unlocked) {
         pad.unlocked = true;
         pad.completed = false;
         pad.paid = 0;
-        const missing = (100 - m.durability) / 100;
-        pad.price = Math.max(10, Math.round(m.repairCost * missing));
+        pad.price = Math.max(10, Math.round(m.repairCost * ((100 - m.durability) / 100)));
       }
     } else {
       pad.unlocked = false;
@@ -45,10 +43,24 @@ function checkReveal(pad, state) {
   if (r.requiresEmployee && !state.employees.some((e) => e.id === r.requiresEmployee)) return;
   if (r.requiresMachine && !getMachineById(state, r.requiresMachine)?.unlocked) return;
   if (r.minCows != null && state.cowsZone.cows.length < r.minCows) return;
+  if (r.minZoneAnimals) {
+    const z = state.extraZones[r.minZoneAnimals.zone];
+    if (!z || z.animals.length < r.minZoneAnimals.count) return;
+  }
 
   pad.unlocked = true;
   const offsetY = pad.stat === 'maxStack' ? -66 : -48;
   addFloatingText(state, state.player.x, state.player.y + offsetY, `✨ ${pad.label} !`, '#ffe484');
+}
+
+function advanceRepeatable(pad) {
+  if (pad.level >= pad.maxLevel) {
+    pad.completed = true;
+  } else {
+    pad.paid = 0;
+    pad.price = getUpgradePrice(pad.basePrice, pad.priceGrowth, pad.level);
+    pad.cooldown = 0.8;
+  }
 }
 
 function completePad(pad, state) {
@@ -68,7 +80,7 @@ function completePad(pad, state) {
     if (br) br.unlocked = true;
     if (isl) isl.unlocked = true;
     pad.completed = true;
-    addFloatingText(state, pad.x + pad.w / 2, pad.y - 14, '🌉 Pont Vaches débloqué !', '#7dff7d');
+    addFloatingText(state, pad.x + pad.w / 2, pad.y - 14, `🌉 ${pad.label} débloqué !`, '#7dff7d');
   } else if (pad.type === 'hire') {
     const emp = hireEmployee(state, pad.employeeId);
     pad.completed = true;
@@ -83,11 +95,36 @@ function completePad(pad, state) {
     spawnCowEntity(state.cowsZone);
     addFloatingText(state, pad.x + pad.w / 2, pad.y - 14, `🐄 Vache #${state.cowsZone.cows.length} !`, '#ffe484');
     advanceRepeatable(pad);
+  } else if (pad.type === 'animal') {
+    pad.level += 1;
+    const z = state.extraZones[pad.zoneId];
+    spawnZoneAnimal(z);
+    const icon = z.animalKind === 'hen' ? '🐔 Poule' : '🐑 Mouton';
+    addFloatingText(state, pad.x + pad.w / 2, pad.y - 14, `${icon} #${z.animals.length} !`, '#ffe484');
+    advanceRepeatable(pad);
+  } else if (pad.type === 'forestTool') {
+    state.forestToolLevel = Math.min(FOREST_TOOLS.length, state.forestToolLevel + 1);
+    pad.level = state.forestToolLevel - 1;
+    const cur = FOREST_TOOLS[state.forestToolLevel - 1];
+    addFloatingText(state, state.player.x, state.player.y - 44, `🪓 ${cur.name} !`, '#ffe484');
+    if (cur.harvester) state.extraZones.forest.harvester.active = true;
+    const next = FOREST_TOOLS[state.forestToolLevel];
+    if (next) {
+      pad.label = next.name;
+      pad.price = next.price;
+      pad.paid = 0;
+      pad.cooldown = 0.85;
+    } else {
+      pad.completed = true;
+    }
   } else if (pad.type === 'machine') {
     const m = getMachineById(state, pad.machineId);
     if (m) m.unlocked = true;
     if (pad.machineId === 'bottle_machine') state.cowsZone.truckZone.unlocked = true;
     if (pad.machineId === 'cheesery') hireEmployee(state, 'cow_cheesemaker');
+    if (pad.machineId === 'orchard_press') state.extraZones.orchard.truckZone.unlocked = true;
+    if (pad.machineId === 'forest_sawmill') state.extraZones.forest.truckZone.unlocked = true;
+    if (pad.machineId === 'greenhouse_jam') state.extraZones.greenhouse.truckZone.unlocked = true;
     pad.completed = true;
     addFloatingText(state, pad.x + pad.w / 2, pad.y - 14, `🏭 ${pad.label} actif !`, '#7dff7d');
   } else if (pad.type === 'repair') {
@@ -104,55 +141,31 @@ function completePad(pad, state) {
   if (pad.type !== 'repair') saveCheckpoint(state);
 }
 
-function advanceRepeatable(pad) {
-  if (pad.level >= pad.maxLevel) {
-    pad.completed = true;
-  } else {
-    pad.paid = 0;
-    pad.price = getUpgradePrice(pad.basePrice, pad.priceGrowth, pad.level);
-    pad.cooldown = 0.8;
-  }
-}
-
 export function updatePads(state, dt) {
   const p = state.player;
-
-  // Pad Bilan / Paie sur la Place Centrale
   const onPayroll = isInRect(p.x, p.y, PAYROLL_PAD, 4);
-  if (onPayroll && !state.ui.payrollPadInside) {
-    state.ui.payrollOpen = true;
-  }
+  if (onPayroll && !state.ui.payrollPadInside) state.ui.payrollOpen = true;
   state.ui.payrollPadInside = onPayroll;
 
   for (const pad of state.pads) {
     checkReveal(pad, state);
     if (!pad.unlocked || pad.completed) continue;
-
     if (pad.cooldown > 0) pad.cooldown = Math.max(0, pad.cooldown - dt);
 
     const standing = isInRect(p.x, p.y, pad, 4);
-    if (!standing) {
-      pad.payAcc = 0;
-      pad.cooldown = 0;
-      continue;
-    }
-
+    if (!standing) { pad.payAcc = 0; pad.cooldown = 0; continue; }
     if (pad.cooldown > 0 || state.money < 1) continue;
 
     const remaining = pad.price - pad.paid;
-    const rate = Math.max(55, pad.price / 1.05);
+    const rate = Math.max(60, pad.price / 1.05);
     pad.payAcc += rate * dt;
-
     if (pad.payAcc >= 1) {
       const step = Math.min(Math.floor(pad.payAcc), Math.floor(state.money), remaining);
       if (step > 0) {
         pad.payAcc -= step;
         state.money -= step;
         pad.paid += step;
-        if (pad.paid >= pad.price) {
-          pad.payAcc = 0;
-          completePad(pad, state);
-        }
+        if (pad.paid >= pad.price) { pad.payAcc = 0; completePad(pad, state); }
       }
     }
   }

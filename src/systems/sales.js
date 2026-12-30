@@ -1,5 +1,10 @@
 import { ITEMS } from '../data/items.js';
-import { addFloatingText, getGlobalSatisfaction } from '../state.js';
+import {
+  addFloatingText,
+  getAllRegisters,
+  getAllTruckZones,
+  getGlobalSatisfaction
+} from '../state.js';
 import { isInRect, takeItemFromStack } from './stack.js';
 
 const CUSTOMER_SPEED = 78;
@@ -58,10 +63,7 @@ function advanceQueue(reg, departedSlot) {
 function pickSellableItem(reg, playerStack, allowPlayer) {
   for (const id of reg.acceptedItems) {
     const idx = reg.stock.lastIndexOf(id);
-    if (idx !== -1) {
-      reg.stock.splice(idx, 1);
-      return id;
-    }
+    if (idx !== -1) { reg.stock.splice(idx, 1); return id; }
   }
   if (allowPlayer) {
     for (const id of reg.acceptedItems) {
@@ -114,21 +116,17 @@ function collectMoneyPile(state, pile, dt) {
 }
 
 function updateRegister(state, reg, primaryMachine, dt) {
-  // 1. Taille de file et cadence dépendent de la satisfaction
   const activeMax = reg.satisfaction < 25 ? 2 : reg.satisfaction < 55 ? 3 : reg.maxQueue;
   const activeQueue = reg.customers.filter((c) => c.state !== 'leaving');
   if (activeQueue.length < activeMax) {
     reg.spawnTimer -= dt;
     if (reg.spawnTimer <= 0) {
       spawnCustomer(reg, activeQueue.length);
-      const satPenalty = (100 - reg.satisfaction) * 0.06;
-      reg.spawnTimer = 2.6 + satPenalty + Math.random() * 1.0;
+      reg.spawnTimer = 2.6 + (100 - reg.satisfaction) * 0.06 + Math.random();
     }
   }
 
-  // 2. Déplacement et patience des clients
-  const machineBroken = primaryMachine && primaryMachine.durability <= 0;
-  const drainMult = machineBroken ? 1.35 : 1;
+  const drainMult = primaryMachine && primaryMachine.durability <= 0 ? 1.35 : 1;
 
   for (let i = reg.customers.length - 1; i >= 0; i--) {
     const c = reg.customers[i];
@@ -158,7 +156,6 @@ function updateRegister(state, reg, primaryMachine, dt) {
     }
   }
 
-  // 3. Vente par le joueur (stationnaire) ou le caissier actif
   const p = state.player;
   const front = reg.customers.find((c) => c.state === 'waiting' && c.slotIndex === 0);
   const onStand = isInRect(p.x, p.y, reg.standZone, 6);
@@ -191,20 +188,20 @@ function updateRegister(state, reg, primaryMachine, dt) {
   collectMoneyPile(state, reg.moneyPile, dt);
 }
 
-function updateTruck(state, dt) {
-  const tz = state.cowsZone.truckZone;
-  if (!tz.unlocked) return;
+function updateTruck(state, tz, dt) {
   const tr = tz.truck;
+  const exitY = tr.exitY ?? 740;
+  const dir = Math.sign(tr.targetY - exitY) || -1;
 
   if (tr.state === 'away') {
     tr.timer -= dt;
     if (tr.timer <= 0) {
       tr.state = 'arriving';
-      tr.y = 740;
+      tr.y = exitY;
     }
   } else if (tr.state === 'arriving') {
-    tr.y -= 115 * dt;
-    if (tr.y <= tr.targetY) {
+    tr.y += dir * 115 * dt;
+    if ((dir < 0 && tr.y <= tr.targetY) || (dir > 0 && tr.y >= tr.targetY)) {
       tr.y = tr.targetY;
       tr.state = 'parked';
       tr.timer = 5.5;
@@ -212,19 +209,20 @@ function updateTruck(state, dt) {
   } else if (tr.state === 'parked') {
     if (tz.dockStock.length > 0) {
       const count = tz.dockStock.length;
+      const unit = ITEMS[tz.itemId]?.sellPrice || 45;
       const bonus = count >= 3 ? 1.1 : 1;
-      const payout = Math.round(count * ITEMS.milk_bottle.sellPrice * bonus);
+      const payout = Math.round(count * unit * bonus);
       tz.dockStock.length = 0;
       tz.moneyPile.amount += payout;
       state.stats.totalSales += count;
-      state.stats.cowSales += count;
+      if (tz.itemId === 'milk_bottle') state.stats.cowSales += count;
       addFloatingText(state, tr.x - 20, tr.y - 40, `🚚 +${payout} € !`, '#ffe484');
     }
     tr.timer -= dt;
     if (tr.timer <= 0) tr.state = 'leaving';
   } else if (tr.state === 'leaving') {
-    tr.y += 120 * dt;
-    if (tr.y >= 740) {
+    tr.y -= dir * 120 * dt;
+    if ((dir < 0 && tr.y >= exitY) || (dir > 0 && tr.y <= exitY)) {
       tr.state = 'away';
       tr.timer = 13;
     }
@@ -234,12 +232,12 @@ function updateTruck(state, dt) {
 }
 
 export function updateSales(state, dt) {
-  updateRegister(state, state.wheatZone.register, state.wheatZone.mill, dt);
-
-  if (state.cowsZone.packMachine.unlocked) {
-    updateRegister(state, state.cowsZone.register, state.cowsZone.packMachine, dt);
+  for (const { reg, primaryMachine } of getAllRegisters(state)) {
+    updateRegister(state, reg, primaryMachine, dt);
   }
-  updateTruck(state, dt);
+  for (const tz of getAllTruckZones(state)) {
+    updateTruck(state, tz, dt);
+  }
 
   if (!state.gameOver && getGlobalSatisfaction(state) <= 0) {
     state.gameOver = {

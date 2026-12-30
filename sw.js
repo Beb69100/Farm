@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ferme-idle-v3';
+const CACHE_NAME = 'ferme-idle-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './src/input.js',
   './src/data/items.js',
   './src/data/islands.js',
+  './src/data/extraIslands.js',
   './src/data/upgrades.js',
   './src/systems/movement.js',
   './src/systems/stack.js',

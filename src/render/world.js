@@ -1,5 +1,5 @@
 import { PAYROLL_PAD } from '../data/islands.js';
-import { getAllMachines } from '../state.js';
+import { getAllMachines, getAllRegisters, getAllTruckZones } from '../state.js';
 import { getActivePayrollCost } from '../systems/workers.js';
 import {
   drawWater,
@@ -13,6 +13,17 @@ import {
   drawTruckZone
 } from './sprites.js';
 
+function getIslandDecor(state, isl) {
+  if (isl.id === 'wheat') return state.wheatZone.plot;
+  if (isl.id === 'cows') return state.cowsZone.pasture;
+  const z = state.extraZones?.[isl.id];
+  if (!z) return null;
+  if (isl.id === 'coop') return z.pen;
+  if (isl.id === 'river') return { stream: z.stream, fishingZone: z.fishingZone };
+  if (isl.id === 'apiary') return { plot: z.plot, pen: z.pen };
+  return z.plot || null;
+}
+
 export function renderWorld(ctx, canvas, state, camera) {
   drawWater(ctx, canvas.width, canvas.height, camera, state.time);
 
@@ -20,41 +31,30 @@ export function renderWorld(ctx, canvas, state, camera) {
   ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
 
   for (const isl of state.islands) {
-    const decor = isl.id === 'wheat' ? state.wheatZone.plot
-      : isl.id === 'cows' ? state.cowsZone.pasture : null;
-    drawIsland(ctx, isl, decor);
+    drawIsland(ctx, isl, getIslandDecor(state, isl), state.time);
   }
   for (const br of state.bridges) {
     drawBridge(ctx, br);
   }
 
-  // Panneau Bilan / Paie sur la Place Centrale
   drawPayrollBoard(ctx, PAYROLL_PAD, getActivePayrollCost(state));
 
-  // Pads d'achat & réparation visibles au sol
   for (const pad of state.pads) {
-    if (pad.unlocked && !pad.completed) {
-      drawPad(ctx, pad, state.time);
-    }
+    if (pad.unlocked && !pad.completed) drawPad(ctx, pad, state.time);
   }
 
-  // Zones au sol des machines débloquées
   for (const m of getAllMachines(state)) {
     drawMachineFloor(ctx, m);
   }
 
-  // Zones caisses & billets au sol
-  drawRegisterFloor(ctx, state.wheatZone.register);
-  drawMoneyPile(ctx, state.wheatZone.register.moneyPile, state.time);
-
-  if (state.cowsZone.packMachine.unlocked) {
-    drawRegisterFloor(ctx, state.cowsZone.register);
-    drawMoneyPile(ctx, state.cowsZone.register.moneyPile, state.time);
+  for (const { reg } of getAllRegisters(state)) {
+    drawRegisterFloor(ctx, reg);
+    drawMoneyPile(ctx, reg.moneyPile, state.time);
   }
 
-  if (state.cowsZone.truckZone.unlocked) {
-    drawTruckZone(ctx, state.cowsZone.truckZone);
-    drawMoneyPile(ctx, state.cowsZone.truckZone.moneyPile, state.time);
+  for (const tz of getAllTruckZones(state)) {
+    drawTruckZone(ctx, tz);
+    drawMoneyPile(ctx, tz.moneyPile, state.time);
   }
 
   ctx.restore();

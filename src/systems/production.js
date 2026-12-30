@@ -37,52 +37,115 @@ function updateMachine(m, dt) {
   }
 }
 
-function updateCows(state, dt) {
-  const cz = state.cowsZone;
-  if (!cz || cz.cows.length === 0) return;
-  const p = cz.pasture;
-
-  for (const cow of cz.cows) {
-    // Errance douce dans le pré
-    cow.wanderTimer -= dt;
-    if (cow.wanderTimer <= 0) {
-      cow.targetX = p.x + 28 + Math.random() * (p.w - 56);
-      cow.targetY = p.y + 30 + Math.random() * (p.h - 56);
-      cow.wanderTimer = 2.5 + Math.random() * 2.5;
+function updatePenAnimals(animals, pen, drops, maxDrops, nextDropRef, speed, dt) {
+  for (const a of animals) {
+    a.wanderTimer -= dt;
+    if (a.wanderTimer <= 0) {
+      a.targetX = pen.x + 22 + Math.random() * Math.max(10, pen.w - 44);
+      a.targetY = pen.y + 24 + Math.random() * Math.max(10, pen.h - 46);
+      a.wanderTimer = 2.2 + Math.random() * 2.4;
     }
-
-    const dx = cow.targetX - cow.x;
-    const dy = cow.targetY - cow.y;
+    const dx = a.targetX - a.x;
+    const dy = a.targetY - a.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 2) {
-      const step = Math.min(dist, 26 * dt);
-      cow.x += (dx / dist) * step;
-      cow.y += (dy / dist) * step;
-      if (Math.abs(dx) > 1) cow.facing = dx > 0 ? 1 : -1;
+      const step = Math.min(dist, speed * dt);
+      a.x += (dx / dist) * step;
+      a.y += (dy / dist) * step;
+      if (Math.abs(dx) > 1) a.facing = dx > 0 ? 1 : -1;
     }
 
-    // Production périodique de bidons de lait au sol
-    cow.milkTimer -= dt;
-    if (cow.milkTimer <= 0) {
-      cow.milkTimer = cow.milkInterval;
-      if (cz.milkCans.length < cz.maxMilkCans) {
-        const mx = Math.max(p.x + 22, Math.min(p.x + p.w - 22, cow.x + (Math.random() * 20 - 10)));
-        const my = Math.max(p.y + 24, Math.min(p.y + p.h - 20, cow.y + 10));
-        cz.milkCans.push({ id: cz.nextMilkId++, x: mx, y: my });
+    const timerKey = a.milkTimer != null ? 'milkTimer' : 'dropTimer';
+    const intervalKey = a.milkInterval != null ? 'milkInterval' : 'dropInterval';
+    a[timerKey] -= dt;
+    if (a[timerKey] <= 0) {
+      a[timerKey] = a[intervalKey];
+      if (drops.length < maxDrops) {
+        const mx = Math.max(pen.x + 18, Math.min(pen.x + pen.w - 18, a.x + (Math.random() * 18 - 9)));
+        const my = Math.max(pen.y + 20, Math.min(pen.y + pen.h - 16, a.y + 8));
+        drops.push({ id: nextDropRef.next(), x: mx, y: my });
       }
     }
   }
 }
 
-// Gestion de la repousse du blé, des vaches et de l'usure/production de toutes les machines
+// Véhicule autonome de niveau 5 sur l'Îlot Forêt : coupe et livre le bois à la Scierie
+function updateForestHarvester(state, dt) {
+  const forest = state.extraZones?.forest;
+  const hv = forest?.harvester;
+  if (!hv || !hv.active) return;
+
+  const mill = forest.machines[0];
+  const speed = 138;
+
+  const moveTo = (tx, ty) => {
+    const dx = tx - hv.x;
+    const dy = ty - hv.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 2) hv.angle = Math.atan2(dy, dx);
+    if (dist <= speed * dt || dist < 6) { hv.x = tx; hv.y = ty; return true; }
+    hv.x += (dx / dist) * speed * dt;
+    hv.y += (dy / dist) * speed * dt;
+    return false;
+  };
+
+  // Livrer à la scierie si plein ou plus d'arbres mûrs
+  const hasTree = forest.nodes.some((n) => n.growth >= 1);
+  if (hv.stack.length > 0 && (hv.stack.length >= hv.maxStack || !hasTree)) {
+    if (mill.unlocked && mill.input.length < mill.maxInput) {
+      const tx = mill.inputZone.x + mill.inputZone.w / 2;
+      const ty = mill.inputZone.y + mill.inputZone.h / 2;
+      if (moveTo(tx, ty)) {
+        while (hv.stack.length > 0 && mill.input.length < mill.maxInput) {
+          mill.input.push(hv.stack.pop());
+        }
+      }
+    }
+    return;
+  }
+
+  // Patrouiller vers l'arbre mûr le plus proche et couper en masse
+  if (hv.stack.length < hv.maxStack) {
+    let best = null;
+    let bestD = Infinity;
+    for (const tree of forest.nodes) {
+      if (tree.growth < 1) continue;
+      const d = Math.hypot(tree.x - hv.x, tree.y - hv.y);
+      if (d < bestD) { bestD = d; best = tree; }
+    }
+    if (best && moveTo(best.x, best.y)) {
+      hv.chopTimer += dt;
+      if (hv.chopTimer >= 0.18) {
+        hv.chopTimer = 0;
+        best.growth = 0;
+        hv.stack.push('wood');
+      }
+    }
+  }
+}
+
 export function updateProduction(state, dt) {
   for (const plant of state.wheatZone.plants) {
-    if (plant.growth < 1) {
-      plant.growth = Math.min(1, plant.growth + dt / plant.growthTime);
+    if (plant.growth < 1) plant.growth = Math.min(1, plant.growth + dt / plant.growthTime);
+  }
+
+  const cz = state.cowsZone;
+  if (cz.cows.length > 0) {
+    updatePenAnimals(cz.cows, cz.pasture, cz.milkCans, cz.maxMilkCans, { next: () => cz.nextMilkId++ }, 26, dt);
+  }
+
+  for (const z of Object.values(state.extraZones)) {
+    if (z.nodes) {
+      for (const n of z.nodes) {
+        if (n.growth < 1) n.growth = Math.min(1, n.growth + dt / n.growthTime);
+      }
+    }
+    if (z.animals?.length > 0) {
+      updatePenAnimals(z.animals, z.pen, z.drops, z.maxDrops, { next: () => z.nextDropId++ }, 24, dt);
     }
   }
 
-  updateCows(state, dt);
+  updateForestHarvester(state, dt);
 
   for (const m of getAllMachines(state)) {
     updateMachine(m, dt);

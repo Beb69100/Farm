@@ -1,9 +1,9 @@
-import { getAllMachines } from '../state.js';
+import { getAllMachines, getAllRegisters, getAllTruckZones } from '../state.js';
 
 const EDGE_MARGIN = 14;
 const OBSTACLE_PAD = 10;
 
-function isInsideObstacle(x, y, box, pad = OBSTACLE_PAD) {
+function isInsideBox(x, y, box, pad = OBSTACLE_PAD) {
   return (
     x >= box.x - pad &&
     x <= box.x + box.w + pad &&
@@ -14,14 +14,18 @@ function isInsideObstacle(x, y, box, pad = OBSTACLE_PAD) {
 
 function isPointWalkable(x, y, state) {
   for (const m of getAllMachines(state)) {
-    if (m.unlocked && isInsideObstacle(x, y, m.body)) return false;
+    if (m.unlocked && isInsideBox(x, y, m.body)) return false;
+  }
+  for (const { reg } of getAllRegisters(state)) {
+    if (isInsideBox(x, y, reg.counter)) return false;
+  }
+  for (const tz of getAllTruckZones(state)) {
+    if (isInsideBox(x, y, tz.bay, 6)) return false;
   }
 
-  if (isInsideObstacle(x, y, state.wheatZone.register.counter)) return false;
-  if (state.cowsZone.packMachine.unlocked && isInsideObstacle(x, y, state.cowsZone.register.counter)) {
-    return false;
-  }
-  if (state.cowsZone.truckZone.unlocked && isInsideObstacle(x, y, state.cowsZone.truckZone.bay, 6)) {
+  // Sur l'Îlot Rivière, le cours d'eau bloque sauf sur le ponton en bois
+  const river = state.extraZones?.river;
+  if (river && isInsideBox(x, y, river.stream, -4) && !isInsideBox(x, y, river.fishingZone, 4)) {
     return false;
   }
 

@@ -17,13 +17,17 @@ export {
 
 export {
   drawWheatPlant,
+  drawZoneNode,
   drawCow,
+  drawZoneAnimal,
+  drawGroundDrop,
   drawMilkCan,
   drawMachine,
   drawRegister,
   drawCustomer,
   drawEmployee,
   drawTruck,
+  drawHarvester,
   drawPlayer,
   drawFloatingText
 } from './spritesActors.js';

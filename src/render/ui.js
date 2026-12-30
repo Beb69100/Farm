@@ -49,7 +49,13 @@ export function createUI(state) {
 
     const groups = [
       { id: 'wheat', title: '🌾 Îlot Blé' },
-      { id: 'cows', title: '🐄 Îlot Vaches' }
+      { id: 'cows', title: '🐄 Îlot Vaches' },
+      { id: 'coop', title: '🐔 Îlot Poulailler' },
+      { id: 'orchard', title: '🍎 Îlot Verger' },
+      { id: 'forest', title: '🌲 Îlot Forêt' },
+      { id: 'river', title: '🐟 Îlot Rivière' },
+      { id: 'apiary', title: '🐝 Îlot Rucher & Moutons' },
+      { id: 'greenhouse', title: '🍓 Îlot Serre' }
     ];
 
     payrollList.innerHTML = '';
