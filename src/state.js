@@ -41,9 +41,12 @@ export function createInitialState() {
       wheat: 0, cows: 0, coop: 0, orchard: 0, forest: 0, river: 0, apiary: 0, greenhouse: 0
     },
     payroll: { timer: PAYROLL_INTERVAL, interval: PAYROLL_INTERVAL },
-    ui: { payrollOpen: false, payrollPadInside: false },
+    settings: { muted: false },
+    ui: { payrollOpen: false, payrollPadInside: false, settingsOpen: false, overview: false },
     gameOver: null,
-    effects: []
+    effects: [],
+    particles: [],
+    transfers: []
   };
 }
 
@@ -173,6 +176,7 @@ export function serializeState(state) {
     money: Math.floor(state.money),
     stats: { ...state.stats },
     forestToolLevel: state.forestToolLevel,
+    settings: { muted: Boolean(state.settings?.muted) },
     player: {
       x: Math.round(state.player.x), y: Math.round(state.player.y),
       speed: state.player.speed, maxStack: state.player.maxStack, stack: state.player.stack
@@ -208,6 +212,7 @@ function hydrateState(saved) {
 
   fresh.money = Math.floor(saved.money ?? 0);
   if (saved.stats) fresh.stats = { ...fresh.stats, ...saved.stats };
+  if (saved.settings) fresh.settings.muted = Boolean(saved.settings.muted);
   fresh.forestToolLevel = Math.max(1, Math.min(FOREST_TOOLS.length, saved.forestToolLevel ?? 1));
   if (fresh.forestToolLevel >= 5) fresh.extraZones.forest.harvester.active = true;
 
@@ -348,5 +353,17 @@ export function restoreCheckpoint(state) {
 
   Object.assign(state, restored);
   addFloatingText(state, 0, -44, '✨ Reprise au checkpoint !', '#7dff7d');
+  saveState(state);
+}
+
+export function resetGameState(state) {
+  const muted = Boolean(state.settings?.muted);
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(CHECKPOINT_KEY);
+  } catch { /* ignore */ }
+  const fresh = createInitialState();
+  fresh.settings.muted = muted;
+  Object.assign(state, fresh);
   saveState(state);
 }

@@ -28,7 +28,9 @@ export function renderWorld(ctx, canvas, state, camera) {
   drawWater(ctx, canvas.width, canvas.height, camera, state.time);
 
   ctx.save();
-  ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-camera.x, -camera.y);
 
   for (const isl of state.islands) {
     drawIsland(ctx, isl, getIslandDecor(state, isl), state.time);

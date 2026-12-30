@@ -5,6 +5,8 @@ import {
   getAllTruckZones,
   getGlobalSatisfaction
 } from '../state.js';
+import { spawnParticles, spawnTransfer } from '../render/effects.js';
+import { playAlert, playCoin, playRegister } from './audio.js';
 import { isInRect, takeItemFromStack } from './stack.js';
 
 const CUSTOMER_SPEED = 78;
@@ -83,6 +85,7 @@ function hasSellableItem(reg, playerStack, allowPlayer) {
 }
 
 function completeSale(state, reg, frontCustomer, itemId) {
+  const quickService = frontCustomer.patience > frontCustomer.maxPatience * 0.55;
   frontCustomer.state = 'leaving';
   frontCustomer.happy = true;
   const oldSlot = frontCustomer.slotIndex;
@@ -94,6 +97,8 @@ function completeSale(state, reg, frontCustomer, itemId) {
   reg.satisfaction = Math.min(100, reg.satisfaction + 4);
   state.stats.totalSales += 1;
   if (reg.islandId === 'cows') state.stats.cowSales += 1;
+  playRegister();
+  if (quickService) spawnParticles(state, frontCustomer.x, frontCustomer.y - 28, 'heart', 5);
   addFloatingText(state, frontCustomer.x, frontCustomer.y - 34, `+${price} €`, '#a8f08a');
 }
 
@@ -108,6 +113,9 @@ function collectMoneyPile(state, pile, dt) {
       state.money += take;
       state.stats.totalEarned += take;
       pile.collectTimer = 0.06;
+      playCoin();
+      spawnTransfer(state, 'cash', pile.x + pile.w / 2, pile.y + pile.h / 2, p.x, p.y - 24);
+      spawnParticles(state, p.x, p.y - 24, 'sparkle', 3);
       addFloatingText(state, p.x, p.y - 40, `+${take} €`, '#7dff7d');
     }
   } else {
@@ -151,6 +159,7 @@ function updateRegister(state, reg, primaryMachine, dt) {
         c.slotIndex = -1;
         advanceQueue(reg, oldSlot);
         reg.satisfaction = Math.max(0, reg.satisfaction - 14);
+        playAlert();
         addFloatingText(state, c.x, c.y - 36, '😠 Trop long !', '#ff7b7b');
       }
     }
@@ -216,6 +225,8 @@ function updateTruck(state, tz, dt) {
       tz.moneyPile.amount += payout;
       state.stats.totalSales += count;
       if (tz.itemId === 'milk_bottle') state.stats.cowSales += count;
+      playRegister();
+      spawnParticles(state, tr.x - 16, tr.y - 20, 'sparkle', 8);
       addFloatingText(state, tr.x - 20, tr.y - 40, `🚚 +${payout} € !`, '#ffe484');
     }
     tr.timer -= dt;

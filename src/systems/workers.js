@@ -1,5 +1,6 @@
 import { EMPLOYEE_SPECS, MIN_MILK_RESERVE } from '../data/upgrades.js';
 import { addFloatingText, saveCheckpoint } from '../state.js';
+import { playAlert } from './audio.js';
 
 export function getActivePayrollCost(state) {
   let total = 0;
@@ -219,6 +220,7 @@ function updatePayroll(state, dt) {
     addFloatingText(state, state.player.x, state.player.y - 54, `💸 Paie : -${cost} €`, '#ffd166');
   } else {
     state.money -= cost;
+    playAlert();
     state.gameOver = {
       reason: 'bankruptcy',
       title: 'Faillite !',

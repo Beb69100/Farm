@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#5b9bd5" />
+  <meta name="theme-color" content="#4e91cc" />
   <title>Ma Ferme Idle</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
@@ -17,9 +17,19 @@
       <div class="hud-pill" id="hud-money">💰 <span id="money-val">0</span> €</div>
       <div class="hud-pill" id="hud-stack">🎒 <span id="stack-val">0/6</span></div>
       <div class="hud-pill" id="hud-sat" data-level="high">😊 <span id="sat-val">100%</span></div>
-      <button type="button" class="hud-pill hud-btn" id="hud-payroll">💼 <span id="payroll-val">0 €</span></button>
+      <button type="button" class="hud-pill hud-btn" id="hud-payroll" title="Bilan &amp; Paie">💼 <span id="payroll-val">0 €</span></button>
     </div>
-    <div class="hud-pill" id="hud-zone">📍 <span id="zone-val">Place Centrale</span></div>
+    <div class="hud-group">
+      <button type="button" class="hud-pill hud-btn" id="hud-mute" title="Activer / Couper le son">🔊</button>
+      <button type="button" class="hud-pill hud-btn" id="hud-settings" title="Paramètres &amp; Stats">⚙️</button>
+      <div class="hud-pill" id="hud-zone">📍 <span id="zone-val">Place Centrale</span></div>
+    </div>
+  </div>
+
+  <!-- Mini-carte & vue d'ensemble -->
+  <div id="minimap-wrap">
+    <canvas id="minimap-canvas" width="128" height="128" title="Cliquer pour vue d'ensemble"></canvas>
+    <button type="button" class="hud-pill hud-btn minimap-btn" id="btn-overview">🗺️ Carte</button>
   </div>
 
   <!-- Modale Bilan / Paie -->
@@ -29,6 +39,24 @@
       <p id="payroll-summary" class="modal-sub"></p>
       <div id="payroll-list" class="payroll-list"></div>
       <button type="button" id="payroll-close" class="modal-primary">Fermer</button>
+    </div>
+  </div>
+
+  <!-- Modale Paramètres rapides -->
+  <div id="modal-settings" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>⚙️ Paramètres &amp; Statistiques</h2>
+      <div id="settings-stats" class="settings-stats"></div>
+      <button type="button" id="settings-sound-btn" class="modal-secondary">🔊 Son activé</button>
+      <button type="button" id="settings-reset-btn" class="modal-danger">🗑️ Réinitialiser la partie</button>
+      <div id="reset-confirm-box" class="confirm-box hidden">
+        <p>Tout effacer et repartir de zéro ?</p>
+        <div class="confirm-actions">
+          <button type="button" id="reset-confirm-yes" class="btn-danger-sm">Oui, réinitialiser</button>
+          <button type="button" id="reset-confirm-no" class="btn-resume">Annuler</button>
+        </div>
+      </div>
+      <button type="button" id="settings-close" class="modal-primary">Fermer</button>
     </div>
   </div>
 

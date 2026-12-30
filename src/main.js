@@ -1,5 +1,6 @@
-import { loadState, saveState, saveCheckpoint, updateEffects } from './state.js';
+import { loadState, saveState, saveCheckpoint } from './state.js';
 import { createInput } from './input.js';
+import { initAudio } from './systems/audio.js';
 import { updateMovement } from './systems/movement.js';
 import { updateStack } from './systems/stack.js';
 import { updateProduction } from './systems/production.js';
@@ -9,12 +10,14 @@ import { updatePads } from './systems/pads.js';
 import { createCamera, updateCamera } from './render/camera.js';
 import { renderWorld } from './render/world.js';
 import { renderEntities } from './render/entities.js';
-import { createUI } from './render/ui.js';
+import { updateVisualEffects } from './render/effects.js';
+import { createUI, renderOffscreenAlerts } from './render/ui.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
 
 const state = loadState();
+initAudio(state.settings?.muted);
 const input = createInput(canvas);
 const camera = createCamera();
 const ui = createUI(state);
@@ -47,19 +50,21 @@ function loop(now) {
 
   if (!state.gameOver) {
     state.time += dt;
-    const vec = state.ui.payrollOpen ? { x: 0, y: 0 } : input.getVector();
+    const modalOpen = state.ui.payrollOpen || state.ui.settingsOpen;
+    const vec = modalOpen ? { x: 0, y: 0 } : input.getVector();
     updateMovement(state, vec, dt);
     updateStack(state, dt);
     updateProduction(state, dt);
     updateSales(state, dt);
     updateWorkers(state, dt);
     updatePads(state, dt);
-    updateEffects(state, dt);
+    updateVisualEffects(state, dt);
   }
 
-  updateCamera(camera, state.player, dt);
+  updateCamera(camera, state.player, dt, state.ui.overview);
   renderWorld(ctx, canvas, state, camera);
   renderEntities(ctx, canvas, state, camera);
+  renderOffscreenAlerts(ctx, canvas, state, camera);
   ui.update();
 
   requestAnimationFrame(loop);

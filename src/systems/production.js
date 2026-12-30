@@ -1,15 +1,27 @@
-import { getAllMachines } from '../state.js';
+import { addFloatingText, getAllMachines } from '../state.js';
+import { spawnParticles } from '../render/effects.js';
+import { playAlert } from './audio.js';
 
-function updateMachine(m, dt) {
+function updateMachine(state, m, dt) {
   if (!m.unlocked) return;
 
   if (m.durability <= 0) {
     m.smokeTimer += dt;
+    if (m.smokeTimer >= 0.45) {
+      m.smokeTimer = 0;
+      spawnParticles(state, m.body.x + m.body.w - 12, m.body.y - 14, 'smoke', 2);
+    }
     return;
   }
 
   const speedMult = m.durability < 30 ? 0.5 : 1;
-  if (m.durability < 30) m.smokeTimer += dt;
+  if (m.durability < 30) {
+    m.smokeTimer += dt;
+    if (m.smokeTimer >= 0.6) {
+      m.smokeTimer = 0;
+      spawnParticles(state, m.body.x + m.body.w - 12, m.body.y - 14, 'smoke', 1);
+    }
+  }
 
   const bladeSpeed = m.processing ? 4.2 * speedMult : 0.65;
   m.bladeAngle = (m.bladeAngle + dt * bladeSpeed) % (Math.PI * 2);
@@ -26,7 +38,13 @@ function updateMachine(m, dt) {
   m.progress += (dt * speedMult) / m.processDuration;
   if (m.progress >= 1) {
     m.output.push(m.outputItem);
+    const prevDur = m.durability;
     m.durability = Math.max(0, m.durability - m.wearPerCycle);
+    if (prevDur > 0 && m.durability <= 0) {
+      playAlert();
+      spawnParticles(state, m.body.x + m.body.w / 2, m.body.y, 'smoke', 6);
+      addFloatingText(state, m.body.x + m.body.w / 2, m.body.y - 18, `⚠ ${m.name} en panne !`, '#ff6b6b');
+    }
     m.processing = false;
     m.progress = 0;
 
@@ -148,6 +166,6 @@ export function updateProduction(state, dt) {
   updateForestHarvester(state, dt);
 
   for (const m of getAllMachines(state)) {
-    updateMachine(m, dt);
+    updateMachine(state, m, dt);
   }
 }

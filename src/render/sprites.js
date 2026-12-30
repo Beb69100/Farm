@@ -1,5 +1,18 @@
 // Point d'entrée unique de tout le rendu Canvas 2D (style cozy Stardew Valley).
-// Remplacer ce module (et ses sous-modules) par un tileset pixel art ne touche à aucune logique.
+// Configuration hybride prête pour brancher des spritesheets PNG externes (ex. ./assets/)
+// sans modifier la logique métier du jeu.
+
+export const SPRITE_CONFIG = {
+  useExternalSheets: false,
+  basePath: './assets/',
+  outlineColor: '#3a2618',
+  sheets: {
+    terrain: null,
+    buildings: null,
+    characters: null,
+    items: null
+  }
+};
 
 export { drawItemSprite, drawDurabilityBar, drawSmoke } from './spritePrimitives.js';
 

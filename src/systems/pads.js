@@ -14,6 +14,8 @@ import {
   spawnCowEntity,
   spawnZoneAnimal
 } from '../state.js';
+import { spawnParticles, spawnTransfer } from '../render/effects.js';
+import { playPayTick, playRepair, playUnlock } from './audio.js';
 import { isInRect } from './stack.js';
 
 function checkReveal(pad, state) {
@@ -137,6 +139,10 @@ function completePad(pad, state) {
     pad.unlocked = false;
   }
 
+  if (pad.type === 'repair') playRepair();
+  else playUnlock();
+  spawnParticles(state, pad.x + pad.w / 2, pad.y + pad.h / 2, 'sparkle', 10);
+
   saveState(state);
   if (pad.type !== 'repair') saveCheckpoint(state);
 }
@@ -165,6 +171,10 @@ export function updatePads(state, dt) {
         pad.payAcc -= step;
         state.money -= step;
         pad.paid += step;
+        playPayTick();
+        if (Math.random() < 0.35) {
+          spawnTransfer(state, 'cash', p.x, p.y - 22, pad.x + pad.w / 2, pad.y + pad.h / 2);
+        }
         if (pad.paid >= pad.price) { pad.payAcc = 0; completePad(pad, state); }
       }
     }

@@ -1,4 +1,5 @@
 import { getAllMachines, getAllRegisters, getAllTruckZones } from '../state.js';
+import { renderVisualEffects } from './effects.js';
 import {
   drawWheatPlant,
   drawZoneNode,
@@ -12,13 +13,14 @@ import {
   drawEmployee,
   drawTruck,
   drawHarvester,
-  drawPlayer,
-  drawFloatingText
+  drawPlayer
 } from './sprites.js';
 
 export function renderEntities(ctx, canvas, state, camera) {
   ctx.save();
-  ctx.translate(canvas.width / 2 - camera.x, canvas.height / 2 - camera.y);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(camera.zoom, camera.zoom);
+  ctx.translate(-camera.x, -camera.y);
 
   const unlockedSet = new Set(state.islands.filter((i) => i.unlocked).map((i) => i.id));
 
@@ -63,7 +65,7 @@ export function renderEntities(ctx, canvas, state, camera) {
     else if (a.type === 'employee') drawEmployee(ctx, a.data);
   }
 
-  for (const fx of state.effects) drawFloatingText(ctx, fx);
+  renderVisualEffects(ctx, state);
 
   ctx.restore();
 }
